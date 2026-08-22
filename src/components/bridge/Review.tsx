@@ -39,7 +39,7 @@ const Section: Component<{ title?: string; children: JSX.Element }> = (
 ) => (
   <section>
     <Show when={props.title}>
-      <h2 class="mb-1 font-serif text-2xl leading-tight font-medium text-stone-900">
+      <h2 class="mb-2 font-serif text-2xl leading-tight font-medium text-stone-900">
         {props.title}
       </h2>
     </Show>
@@ -178,7 +178,7 @@ export const Review: Component<{
   }
 
   return (
-    <div class="flex flex-col gap-6">
+    <div class="flex flex-col gap-10">
       <Section title="Result">
         <p class="text-stone-700">{props.analysis.headline}</p>
         <div class="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-stone-600">
