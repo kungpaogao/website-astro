@@ -88,14 +88,7 @@ import {
 
 const HUMAN: SeatType = Seat.South;
 
-/**
- * The page's standfirst, which the game hides once a board is under review.
- *
- * It introduces the table, and the review is long enough without a paragraph
- * about robots at the top of it. The paragraph lives in `bridge.astro` so that
- * it is server rendered with the title, which leaves reaching for it by id as
- * the way to put it away.
- */
+/** The page's standfirst, which the game hides once a board is under review. */
 const INTRO_ID = "bridge-intro";
 
 type Phase = "loading" | "bidding" | "play" | "analysing" | "review";

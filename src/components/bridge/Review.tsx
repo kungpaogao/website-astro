@@ -47,10 +47,7 @@ const Section: Component<{ title?: string; children: JSX.Element }> = (
   </section>
 );
 
-/**
- * A heading inside a section, matching an h3 in `prose.css` the way `Section`
- * matches an h2.
- */
+/** An h3 to `Section`'s h2, matching `prose.css`. */
 const Subheading: Component<{ children: JSX.Element }> = (props) => (
   <h3 class="mt-5 mb-2 font-serif text-xl leading-tight font-medium text-stone-900">
     {props.children}
@@ -135,11 +132,7 @@ export const Review: Component<{
   record?: BoardRecord;
   /** Link that reopens this exact board, deal, auction and play included. */
   shareUrl?: string;
-  /**
-   * How this board got here: dealt at the table, opened from a link, or
-   * revisited. All it decides now is whether the button at the end offers the
-   * next board or a first one.
-   */
+  /** How this board got here: dealt at the table, opened from a link, or revisited. */
   origin: "dealt" | "link" | "history";
   /** Boards played in this browser, most recent first. */
   history: HistoryEntry[];
@@ -375,8 +368,6 @@ export const Review: Component<{
         </Show>
       </Section>
 
-      {/* The replay lays all four hands out face up, so the deal only needs
-          showing on the boards that have no replay. */}
       <Show when={!replayable()}>
         <Section title="The deal">
           <AllHands hands={props.hands} declarer={contract()?.declarer} />

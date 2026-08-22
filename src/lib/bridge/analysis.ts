@@ -272,11 +272,7 @@ function reviewBidding(
   return { notes, best, actual, par, costImps, combinedHcp, closing, summary };
 }
 
-/**
- * Par is deliberately absent here: the review states it once, in the result,
- * where it is labelled and explained. Repeating it under the auction only
- * crowded the sentence that was trying to say how the bidding went.
- */
+/** Par is left out: the review states it once, in the result. */
 function biddingSummary(
   best: ContractOption | undefined,
   actual: ContractOption | undefined,

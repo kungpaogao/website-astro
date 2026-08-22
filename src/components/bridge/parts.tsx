@@ -392,21 +392,8 @@ export const BiddingBox: Component<{
   );
 };
 
-/**
- * A definition kept out of the way until it is asked for.
- *
- * The browser does all of it: `popovertarget` opens the panel, and Escape, the
- * click elsewhere that dismisses it, the top layer that keeps it from being
- * clipped and the focus handling come with `popover`. Placing it under its icon
- * is `.info-tip` in `global.css`, a few lines of anchor positioning that a
- * browser without it ignores, leaving the panel centred on screen.
- *
- * The icon is 0.85em and dropped 0.05em so that its centre lands on the cap
- * height: a full em circle centres on the x-height and reads low beside
- * capitals and figures.
- */
+/** A definition behind an icon, opened and dismissed by the browser. */
 export const InfoTip: Component<{
-  /** Named in the button's label: "what IMPs means". */
   label: string;
   children: JSX.Element;
 }> = (props) => {
@@ -417,6 +404,7 @@ export const InfoTip: Component<{
         type="button"
         popovertarget={id}
         aria-label={`What ${props.label} means`}
+        /* Sized and dropped so the circle centers on the cap height. */
         class="inline-block cursor-pointer align-[-0.05em] text-stone-400 transition hover:text-stone-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-800"
       >
         <svg

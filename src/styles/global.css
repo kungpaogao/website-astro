@@ -32,24 +32,14 @@ input[type="checkbox"]:disabled.task-list-item-checkbox {
   display: block;
 }
 
-/*
-  The bridge review's definitions (`InfoTip`) are browser popovers: the icon
-  opens one, and Escape or a click elsewhere closes it. A browser with CSS
-  anchor positioning puts the panel under the icon that opened it and flips it
-  away from the edge of the screen; one without leaves it centred on screen,
-  which is what the popover attribute does on its own.
-*/
+/* Without anchor positioning the popover stays centred on screen, which is fine. */
 @supports (top: anchor(bottom)) {
   [popover].info-tip {
     inset: auto;
     margin: 0;
     top: calc(anchor(bottom) + 0.375rem);
-    /* Anchored to the icon, but never past either edge of the screen. */
-    left: clamp(
-      0.75rem,
-      anchor(left),
-      100vw - 18rem - 0.75rem
-    ); /* 18rem = w-72 */
+    /* 18rem is the panel's own width. */
+    left: clamp(0.75rem, anchor(left), 100vw - 18rem - 0.75rem);
     position-try-fallbacks: flip-block;
   }
 }
