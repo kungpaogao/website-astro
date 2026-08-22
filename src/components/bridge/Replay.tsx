@@ -362,10 +362,6 @@ export const Replay: Component<{
           class="w-full accent-stone-800"
         />
       </label>
-
-      <p class="text-stone-600">
-        Arrow keys step through the cards once the replay has focus.
-      </p>
     </div>
   );
 };
