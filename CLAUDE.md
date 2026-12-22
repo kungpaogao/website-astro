@@ -2,25 +2,10 @@
 
 This document provides comprehensive guidance for AI assistants working with this Astro-based personal website codebase.
 
-## Table of Contents
-
-1. [Project Overview](#project-overview)
-2. [Directory Structure](#directory-structure)
-3. [Development Workflows](#development-workflows)
-4. [Content Management](#content-management)
-5. [Architecture Patterns](#architecture-patterns)
-6. [Component Guidelines](#component-guidelines)
-7. [Styling Conventions](#styling-conventions)
-8. [Common Tasks](#common-tasks)
-9. [Environment Setup](#environment-setup)
-10. [Git Workflow](#git-workflow)
-
----
-
 ## Project Overview
 
 **Website:** https://www.andrewgao.org/
-**Framework:** Astro 5.5.4
+**Framework:** Astro 6
 **Package Manager:** pnpm (with shamefully-hoist=true)
 **Node Version:** Uses modern ES modules (type: "module")
 **Deployment:** Vercel
@@ -28,9 +13,9 @@ This document provides comprehensive guidance for AI assistants working with thi
 ### Tech Stack
 
 - **Frontend Framework:** Astro (SSG)
-- **UI Libraries:** React 19.0.0 (for Image), Solid.js 1.9.5 (for interactivity)
+- **UI Libraries:** Solid.js (interactive components), React (only to support Satori, see [Multi-Framework Strategy](#2-multi-framework-strategy))
 - **Content:** MDX with Notion CMS integration
-- **Styling:** Tailwind CSS 4.0.15 (via Vite plugin)
+- **Styling:** Tailwind CSS 4 (via Vite plugin)
 - **Typography:** Custom variable fonts (Inter, Newsreader)
 - **Maps:** Leaflet with Solid.js wrapper
 - **Testing:** Vitest with coverage support
@@ -53,13 +38,13 @@ This document provides comprehensive guidance for AI assistants working with thi
 ## Directory Structure
 
 ```
-/home/user/website-astro/
+website-astro/
 ├── src/
 │   ├── components/          # UI components (Astro, React, Solid.js)
 │   │   ├── bridge/         # Bridge table UI (Solid.js)
 │   │   ├── dapple/         # Tree shadow canvas and controls (Solid.js)
 │   │   ├── Navigation.astro # Header navigation (Notion-powered)
-│   │   ├── Navigation.tsx   # React/Solid.js navigation wrapper
+│   │   ├── Navigation.tsx   # Solid.js menu, not imported by any page
 │   │   ├── Head.astro      # SEO meta tags component
 │   │   ├── Map.tsx         # Solid.js Leaflet map
 │   │   ├── Icon.tsx        # Icon library component
@@ -79,7 +64,6 @@ This document provides comprehensive guidance for AI assistants working with thi
 │   │   ├── notion-cms-page.ts    # Page property retrieval
 │   │   ├── notion-cms-asset.ts   # Media file downloads
 │   │   ├── notion-download.ts    # Pre-build sync script
-│   │   ├── breakpoints.ts        # Responsive breakpoint values
 │   │   ├── og.ts                 # Social preview paths and titles
 │   │   ├── og-image.ts           # Social preview card (Satori)
 │   │   ├── og-meta.ts            # Meta tag reader for rendered pages
@@ -100,7 +84,8 @@ This document provides comprehensive guidance for AI assistants working with thi
 │   ├── styles/             # CSS configuration
 │   │   ├── global.css      # Global imports and utilities
 │   │   ├── prose.css       # Typography overrides
-│   │   ├── fonts.css       # Variable font imports
+│   │   ├── fonts.css       # Font theme variables
+│   │   ├── breakpoints.ts  # Tailwind breakpoints as numbers
 │   │   ├── animations.css  # Custom animations
 │   │   └── leaflet.css     # Map library overrides
 │   ├── assets/             # Local image assets
@@ -110,7 +95,7 @@ This document provides comprehensive guidance for AI assistants working with thi
 │   └── index.ts           # Build-time Notion sync script
 ├── public/                # Static assets (fonts, icons, data)
 │   ├── tests/            # Test fixtures
-│   └── places.json       # Places data (generated)
+│   └── places.json       # Google Maps scrape output, not read by the site
 ├── astro.config.mjs      # Astro configuration
 ├── tsconfig.json         # TypeScript configuration
 ├── prettier.config.cjs   # Code formatting rules
@@ -166,38 +151,21 @@ Both `pnpm dev` and `pnpm build` run `jiti scripts/index.ts` first, which:
 
 This project uses **Notion databases as a headless CMS**. Content is synced at build time and converted to local MDX files.
 
-#### Notion Databases
-
-Required environment variables for database IDs:
-
-```env
-NOTION_TOKEN              # Notion API integration token
-NOTION_BLOG_DB_ID        # Blog database ID
-NOTION_PROJECTS_DB_ID    # Projects database ID
-NOTION_PAGE_ID_HOME      # Home page content
-NOTION_PAGE_ID_BLOG      # Blog overview page
-NOTION_PAGE_ID_READ      # Reading/knowledge page
-NOTION_PAGE_ID_PLACES    # Places page content
-NOTION_DB_ID_PAGES       # Navigation pages database
-NOTION_DB_ID_PLACES      # Places/map entries database
-NOTION_DB_ID_KNOWLEDGE_2024 # 2024 knowledge entries
-NOTION_DB_ID_KNOWLEDGE_2025 # 2025 knowledge entries
-NOTION_DB_ID_KNOWLEDGE_2026 # 2026 knowledge entries
-```
+The database and page IDs come from environment variables, listed in [Environment Setup](#environment-setup).
 
 #### Database Schema
 
-Both blog and projects databases use this schema (defined in `src/content.config.ts`):
+Both collections use this frontmatter (defined in `src/content.config.ts`):
 
 ```typescript
 {
   lastEditedTime: Date,     // Modification timestamp
   published: string,        // Publication date
   description: string,      // SEO description
-  path: string,            // URL slug
-  dates: string,           // Optional date range
+  path: string,            // Canonical URL path; the served route is the entry's `id`
+  dates: string,           // Optional date range (projects only)
   tags: string,            // Comma-separated tags
-  public: boolean,         // Visibility toggle
+  public: string,          // "true" or "false"
   title: string            // Post/project title
 }
 ```
@@ -205,40 +173,12 @@ Both blog and projects databases use this schema (defined in `src/content.config
 #### Content Sync Process
 
 1. **Query:** `queryNotionDatabase()` fetches all pages where `public: true`
-2. **Parse:** `getBlock()` recursively fetches blocks and converts to Markdown
-3. **Assets:** Images/files downloaded to `public/` directory
+2. **Parse:** `getBlock()` fetches blocks and one level of children, and `parseBlocks()` converts them to Markdown
+3. **Assets:** Images downloaded to `src/assets/`, other media to `public/assets/`
 4. **Write:** MDX file created at `src/content/[collection]/[id].mdx`
 5. **Incremental:** Only updates if `lastEditedTime` changed
 
 **Code Reference:** `src/lib/notion-download.ts:downloadPostsAsMdx()`
-
-### Content Collections
-
-Defined in `src/content.config.ts`:
-
-```typescript
-import { glob } from 'astro/loaders';
-import { defineCollection, z } from 'astro:content';
-
-const blog = defineCollection({
-  loader: glob({ pattern: '**/*.mdx', base: './src/content/blog' }),
-  schema: z.object({ /* ... */ })
-});
-
-const projects = defineCollection({
-  loader: glob({ pattern: '**/*.mdx', base: './src/content/projects' }),
-  schema: z.object({ /* ... */ })
-});
-```
-
-Access in pages:
-
-```typescript
-import { getCollection } from 'astro:content';
-
-const posts = await getCollection('blog');
-const projects = await getCollection('projects');
-```
 
 ### Notion Block Conversion
 
@@ -248,8 +188,8 @@ const projects = await getCollection('projects');
 - Quotes, Code blocks
 - Tables (with headers)
 - Images, Videos, PDFs, Audio
-- Embeds (YouTube, etc.)
-- Callouts, Toggles
+- Embeds (rendered as links)
+- Callouts (rendered as code blocks), Toggles (nested children do not render correctly)
 
 **Rich Text Annotations:**
 - Bold, Italic, Strikethrough, Underline
@@ -277,40 +217,25 @@ Notion Databases → Pre-build Sync → Local MDX Files → Astro Build → Stat
 
 ### 2. Multi-Framework Strategy
 
-- **Astro:** Server-side rendering, layouts, routing
-- **React:** Image optimization (`<Image />` component)
-- **Solid.js:** Interactive components (Map, Navigation)
+- **Astro:** Layouts, routing, static content, and images (`<Image />` from `astro:assets`)
+- **Solid.js:** Interactive components (map, bridge, dapple), loaded with `client:only="solid-js"`
+- **React:** Only supports Satori. The integration's `include` in `astro.config.mjs` covers `satori.tsx` and nothing else
 
-**When to use each:**
-- Astro: Static content, layouts, SEO
-- React: When you need Astro's Image component
-- Solid.js: Interactive UI with client-side hydration (`client:only="solid-js"`)
-
-### 3. Type-Safe Content
-
-All Notion responses are typed:
-
-```typescript
-import type { BlockObjectResponse, PageObjectResponse } from '@notionhq/client/build/src/api-endpoints';
-
-// Type guards ensure runtime safety
-if ('type' in block && block.type === 'paragraph') {
-  // TypeScript knows this is a paragraph block
-}
-```
-
-### 4. Build-Time Data Fetching
+### 3. Build-Time Data Fetching
 
 Pages fetch Notion data at build time:
 
 ```astro
 ---
 // src/pages/index.astro
-import { getPage } from '@lib/notion-cms-page';
-import { getBlock } from '@lib/notion-cms';
+import { getBlock } from "../lib/notion-cms";
+import { getPageProperties } from "../lib/notion-cms-page";
+import { parseBlocks } from "../lib/notion-parse";
+import { marked } from "../lib/marked";
 
-const page = await getPage(import.meta.env.NOTION_PAGE_ID_HOME);
-const blocks = await getBlock(page.id);
+const pageId = import.meta.env.NOTION_PAGE_ID_HOME;
+const properties = await getPageProperties(pageId);
+const content = marked.parse(parseBlocks(await getBlock(pageId)));
 ---
 ```
 
@@ -328,7 +253,7 @@ interface Props {
   description: string;      // Meta description for SEO
   path: string;            // Current page path (for canonical URL)
   imageUrl?: string;       // Overrides the generated social preview image
-  className?: string;      // Additional classes for <html>
+  className?: string;      // Additional classes for the wrapper around page content
   bodyClassName?: string;  // Additional classes for <body>
   mainClassName?: string;  // Additional classes for <main>
   isNavigationFixed?: boolean; // Whether navigation is sticky (default: true)
@@ -339,7 +264,7 @@ interface Props {
 
 ```astro
 ---
-import Layout from '@layouts/Layout.astro';
+import Layout from "../layouts/Layout.astro";
 ---
 
 <Layout
@@ -347,11 +272,11 @@ import Layout from '@layouts/Layout.astro';
   description="Page description for SEO"
   path="/page-slug"
 >
-  <Fragment slot="content">
-    <!-- Page content here -->
-  </Fragment>
+  <!-- Page content here -->
 </Layout>
 ```
+
+Content goes in the default slot. The named slots are `head` (extra `<head>` tags) and `main-p-0` (content without the page padding). Astro drops content sent to any other slot name.
 
 ### Head.astro (SEO Component)
 
@@ -406,7 +331,7 @@ without being registered anywhere.
 
 Navigation menu is **dynamically generated from Notion database** (`NOTION_DB_ID_PAGES`).
 
-**Code Reference:** `src/components/Navigation.astro:15-28`
+**Code Reference:** `src/components/Navigation.astro`
 
 To add/edit navigation items, update the Notion database.
 
@@ -415,13 +340,10 @@ To add/edit navigation items, update the Notion database.
 ```tsx
 import { Icon } from '@components/Icon';
 
-<Icon type="home" class="w-6 h-6" />
-<Icon type="project" class="w-6 h-6" />
-<Icon type="about" class="w-6 h-6" />
-<Icon type="menu" class="w-6 h-6" />
+<Icon iconName="home" className="w-6 h-6" />
 ```
 
-**Available icons:** `home`, `project`, `about`, `menu`
+**Available icons:** `home`, `project`, `about`, `menu`, `close`
 
 ### Map Component (Solid.js)
 
@@ -430,10 +352,10 @@ Interactive Leaflet map for places visualization:
 ```tsx
 import Map from '@components/Map';
 
-<Map client:only="solid-js" />
+<Map client:only="solid-js" places={places} />
 ```
 
-**Data source:** `public/places.json` (generated from Notion or Google Maps scraping)
+**Data source:** the Notion places database (`NOTION_DB_ID_PLACES`), queried in `src/pages/places.astro`. `src/lib/places.ts` is a separate script that scrapes Google Maps into `public/places.json` and copies new places to Notion.
 
 **Features:**
 - Stadia Maps tile provider
@@ -595,29 +517,12 @@ number then means little.
 
 ## Styling Conventions
 
-### Tailwind CSS 4.0
+### Tailwind CSS 4
 
 **Configuration:**
 - Vite plugin integration (`@tailwindcss/vite`)
 - Typography plugin for prose styling (`@tailwindcss/typography`)
 - Custom fonts via `@theme` directive
-
-**Common Patterns:**
-
-```html
-<!-- Layout containers -->
-<div class="mx-auto max-w-2xl px-4">
-
-<!-- Typography -->
-<h1 class="text-4xl font-bold">
-<p class="prose prose-stone">
-
-<!-- Responsive -->
-<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
-
-<!-- Interactive states -->
-<button class="hover:bg-stone-200 active:bg-stone-300">
-```
 
 ### Typography System
 
@@ -625,7 +530,7 @@ number then means little.
 - `font-sans`: Inter (weight 100-900)
 - `font-serif`: Newsreader (weight 100-900)
 
-**Defined in:** `src/styles/fonts.css`
+**Defined in:** `astro.config.mjs` (font files, through the Astro fonts API) and `src/styles/fonts.css` (theme variables)
 
 **Prose Styling:**
 Custom overrides in `src/styles/prose.css` for:
@@ -633,7 +538,6 @@ Custom overrides in `src/styles/prose.css` for:
 - Paragraph spacing
 - List styling
 - Code block appearance
-- Link colors
 
 **Usage:**
 
@@ -648,44 +552,19 @@ Custom overrides in `src/styles/prose.css` for:
 **Background:** `bg-stone-100` (default body background)
 
 **Notion Block Colors:**
-Converted to Tailwind classes in `src/lib/notion-parse.ts`:
-
-```typescript
-gray → text-stone-600
-orange → text-orange-600
-yellow → text-yellow-600
-green → text-green-600
-blue → text-blue-600
-purple → text-purple-600
-pink → text-pink-600
-red → text-red-600
-```
-
-Background variants use `-50` suffix (e.g., `bg-orange-50`).
+`parseColor()` in `src/lib/notion-parse.ts` converts them to Tailwind classes. Text uses the `-500` shade and backgrounds use `-200` (`!text-orange-500`, `!bg-orange-200`). Notion's brown maps to `stone`. The `!` makes them win over prose styles.
 
 ### Responsive Breakpoints
 
-TypeScript values in `src/lib/breakpoints.ts`:
-
-```typescript
-export const breakpoints = {
-  sm: 640,
-  md: 768,
-  lg: 1024,
-  xl: 1280,
-  '2xl': 1536,
-};
-```
-
-Use in JavaScript/TypeScript for media query logic.
+`src/styles/breakpoints.ts` exports `sm`, `md`, `lg`, `xl` and `xxl` as numbers, read from Tailwind's default theme. Use them for media query logic in TypeScript.
 
 ### Custom Animations
 
 Defined in `src/styles/animations.css`:
 
 ```css
---animate-slide-down: animate-slide-down 0.3s ease-out;
---animate-slide-up: animate-slide-up 0.3s ease-out;
+--animate-slide-down: slide-down 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+--animate-slide-up: slide-up 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 ```
 
 **Usage:**
@@ -720,30 +599,28 @@ Same process as blog posts, but use `NOTION_PROJECTS_DB_ID` and `src/content/pro
 1. Create `src/pages/[name].astro`
 2. Import and use `Layout.astro`
 3. Fetch Notion data at top of component (if needed)
-4. Add content in `<Fragment slot="content">`
+4. Add content as children of `Layout`
 
 **Example:**
 
 ```astro
 ---
-import Layout from '@layouts/Layout.astro';
+import Layout from "../layouts/Layout.astro";
 
-const title = 'New Page';
-const description = 'Description for SEO';
+const title = "New Page";
+const description = "Description for SEO";
 ---
 
 <Layout title={title} description={description} path="/new-page">
-  <Fragment slot="content">
-    <h1>{title}</h1>
-    <p>Page content here</p>
-  </Fragment>
+  <h1>{title}</h1>
+  <p>Page content here</p>
 </Layout>
 ```
 
 ### Querying Notion Database
 
 ```typescript
-import { queryNotionDatabase } from '@lib/notion-cms';
+import { queryNotionDatabase } from "../lib/notion-cms";
 
 const results = await queryNotionDatabase(databaseId, {
   filter: {
@@ -760,79 +637,35 @@ const results = await queryNotionDatabase(databaseId, {
 
 ### Fetching Notion Page Content
 
-```typescript
-import { getPage } from '@lib/notion-cms-page';
-import { getBlock } from '@lib/notion-cms';
-import { parseBlocks } from '@lib/notion-parse';
+See [Build-Time Data Fetching](#3-build-time-data-fetching) for the pattern.
 
-const page = await getPage(pageId);
-const blocks = await getBlock(pageId);
-const markdown = parseBlocks(blocks);
-```
-
-**Code Reference:** `src/lib/notion-cms.ts:getBlock()`, `src/lib/notion-parse.ts:parseBlocks()`
+**Code Reference:** `src/lib/notion-cms.ts:getBlock()`, `src/lib/notion-cms-page.ts:getPageProperties()`, `src/lib/notion-parse.ts:parseBlocks()`
 
 ### Converting Markdown to HTML
 
-```typescript
-import { marked } from 'marked';
-
-const html = marked.parse(markdown, {
-  renderer: customRenderer // optional
-});
-```
-
-**Example in:** `src/pages/index.astro:35-72` (custom task list renderer)
+Import `marked` from `src/lib/marked.ts`, which adds a custom task list renderer.
 
 ### Adding a New Navigation Item
 
 Update the Notion database (`NOTION_DB_ID_PAGES`) with:
-- **Name:** Display text
-- **Path:** URL path (e.g., `/about`)
-- **Order:** Numeric sort order
+- **title:** Display text
+- **path:** URL path (e.g., `/about`)
+- **order:** Numeric sort order
+- **public:** Must be checked for the item to appear
 
 Navigation auto-updates on next build.
 
 ### Styling a Component
 
-**Prefer Tailwind utility classes:**
+Prefer Tailwind utility classes. Use `clsx` to combine conditional classes and an incoming `className`:
 
 ```astro
----
-const { title, class: className } = Astro.props;
----
-
-<div class:list={['prose prose-stone', className]}>
-  <h1 class="text-4xl font-bold">{title}</h1>
-</div>
-```
-
-**Use `class:list`** for conditional classes:
-
-```astro
-<div class:list={[
-  'base-class',
-  isActive && 'active-class',
-  { 'conditional-class': someCondition }
-]}>
+<header class={clsx(isFixed ? "fixed top-3" : "mt-3", className)}>
 ```
 
 ### Adding Tests
 
-Create test file in `src/lib/tests/`:
-
-```typescript
-import { describe, it, expect } from 'vitest';
-
-describe('Feature name', () => {
-  it('should do something', () => {
-    // Test code
-    expect(result).toBe(expected);
-  });
-});
-```
-
-Run with `pnpm test` or `pnpm coverage`.
+Create test files in `src/lib/tests/` and run them with `pnpm test` or `pnpm coverage`.
 
 ---
 
@@ -840,7 +673,7 @@ Run with `pnpm test` or `pnpm coverage`.
 
 ### Required Environment Variables
 
-Create `.env` file in project root:
+Create `.env` file in project root. Without `NOTION_TOKEN`, Notion fetches are skipped and that content is empty:
 
 ```env
 # Notion API
@@ -855,6 +688,7 @@ NOTION_PAGE_ID_HOME=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 NOTION_PAGE_ID_HOME_INGR=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 NOTION_PAGE_ID_HOME_ALLE=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 NOTION_PAGE_ID_BLOG=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+NOTION_PAGE_ID_PROJECTS=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 NOTION_PAGE_ID_READ=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 NOTION_PAGE_ID_PLACES=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 
@@ -870,30 +704,6 @@ NOTION_DB_ID_KNOWLEDGE_2026=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 - Database ID: Last part of database URL (32 chars)
 - Page ID: From "Copy link" → extract ID from URL
 - Token: Create integration at https://www.notion.so/my-integrations
-
-**Access in code:**
-
-```typescript
-const token = import.meta.env.NOTION_TOKEN;
-const dbId = import.meta.env.NOTION_BLOG_DB_ID;
-```
-
-### Local Development Setup
-
-```bash
-# 1. Clone repository
-git clone <repo-url>
-cd website-astro
-
-# 2. Install dependencies
-pnpm install
-
-# 3. Create .env file (see above)
-touch .env
-
-# 4. Start development server
-pnpm dev
-```
 
 ### Vercel Deployment
 
@@ -913,44 +723,14 @@ Configure in Vercel dashboard → Project Settings → Environment Variables
 
 ## Git Workflow
 
-### Branch Naming
+### Branches and Commits
 
-When working on GitHub issues or features, use descriptive branch names:
-
-```bash
-# Feature branches
-git checkout -b feature/add-search-functionality
-
-# Bug fixes
-git checkout -b fix/navigation-mobile-issue
-
-# Claude Code branches (auto-generated)
-git checkout -b claude/add-feature-ABC123
-```
-
-### Commit Messages
-
-**Format:** Imperative mood, concise, descriptive
-
-```bash
-# Good
-git commit -m "Add reading log page with Notion integration"
-git commit -m "Fix mobile navigation z-index issue"
-git commit -m "Update prose styling for better readability"
-
-# Avoid
-git commit -m "Updated stuff"
-git commit -m "Fixed bugs"
-git commit -m "WIP"
-```
+- **Branches:** `feature/`, `fix/` or `claude/` (auto-generated by Claude Code), then a short description, e.g. `fix/navigation-mobile-issue`
+- **Commit messages:** imperative mood, concise and descriptive, e.g. "Add reading log page with Notion integration"
 
 ### Pre-commit Checks
 
-Before committing:
-
-1. **Format code:** Prettier auto-formats on save (if configured)
-2. **Run tests:** `pnpm test` (if applicable)
-3. **Check build:** `pnpm build` (for major changes)
+Before committing, format with Prettier and run `pnpm test`. For major changes, also run `pnpm build`.
 
 ### Creating Pull Requests
 
@@ -971,15 +751,6 @@ Brief description of changes
 - [ ] Checked mobile responsiveness
 - [ ] Validated SEO metadata
 ```
-
-### Deployment Process
-
-1. **Development:** Work on feature branch
-2. **Test:** Verify locally with `pnpm dev`
-3. **Build:** Check production build with `pnpm build && pnpm preview`
-4. **Commit:** Push changes to branch
-5. **Preview:** Vercel creates preview deployment
-6. **Merge:** PR merged to main triggers production deployment
 
 ---
 
@@ -1004,30 +775,8 @@ import image from '@assets/image.png';
 **Available aliases:**
 - `@components/*` → `src/components/*`
 - `@assets/*` → `src/assets/*`
-- `@lib/*` → `src/lib/*` (not configured, use relative paths)
 
-### TypeScript Patterns
-
-**Type Imports:**
-
-```typescript
-import type { BlockObjectResponse } from '@notionhq/client/build/src/api-endpoints';
-```
-
-**Type Guards:**
-
-```typescript
-if ('type' in block && block.type === 'paragraph') {
-  // block is narrowed to ParagraphBlockObjectResponse
-}
-```
-
-**Environment Variables:**
-
-```typescript
-const envVar = import.meta.env.NOTION_TOKEN;
-// Typed via env.d.ts
-```
+There is no `@lib` or `@layouts` alias. Use a relative path, or `src/lib/...`, which resolves through `baseUrl`.
 
 ### Code Organization
 
@@ -1039,50 +788,10 @@ const envVar = import.meta.env.NOTION_TOKEN;
 4. Main logic/component
 5. Helper functions (if needed)
 
-**Example:**
+### Dependencies and Accessibility
 
-```typescript
-// External imports
-import { marked } from 'marked';
-import type { Block } from '@notionhq/client/build/src/api-endpoints';
-
-// Internal imports
-import { parseRichText } from './notion-parse';
-
-// Types
-interface ParseOptions {
-  format: 'markdown' | 'html';
-}
-
-// Constants
-const DEFAULT_OPTIONS: ParseOptions = { format: 'markdown' };
-
-// Main function
-export function parseBlocks(blocks: Block[], options = DEFAULT_OPTIONS) {
-  // Implementation
-}
-
-// Helpers
-function isHeading(block: Block): boolean {
-  return block.type.startsWith('heading');
-}
-```
-
-### Performance Considerations
-
-1. **Static Generation:** Leverage Astro's static site generation
-2. **Image Optimization:** Use Astro's `<Image />` component
-3. **Bundle Size:** Avoid large dependencies, use Solid.js over React when possible
-4. **Font Loading:** Preload variable fonts with `crossorigin`
-5. **Incremental Sync:** Notion sync checks `lastEditedTime` to skip unchanged content
-
-### Accessibility
-
-- **Semantic HTML:** Use appropriate tags (`<nav>`, `<main>`, `<article>`)
-- **Alt Text:** Always provide for images
-- **Keyboard Navigation:** Ensure interactive elements are keyboard-accessible
-- **Emoji Accessibility:** Uses `rehype-accessible-emojis` plugin
-- **Color Contrast:** Follow WCAG guidelines for text/background contrast
+- Avoid large client-side dependencies, and prefer Solid.js to React for interactive components
+- Follow WCAG guidelines. Emoji in Markdown get accessible labels from the `rehype-accessible-emojis` plugin
 
 ---
 
@@ -1098,49 +807,21 @@ function isHeading(block: Block): boolean {
 
 **Debug:**
 ```bash
-# Check Notion API connection
-node --loader jiti scripts/index.ts
+# Run the content sync on its own
+pnpm exec jiti scripts/index.ts
 ```
-
-### Build Errors
-
-**Common issues:**
-- Missing environment variables → Add to `.env`
-- TypeScript errors → Check imports and types
-- Tailwind classes not working → Verify Vite plugin config
-- MDX parsing errors → Check frontmatter schema matches content.config.ts
-
-**Check build logs:**
-```bash
-pnpm build --verbose
-```
-
-### Styling Not Applied
-
-**Check:**
-1. Tailwind class syntax is correct
-2. Custom styles in `src/styles/` are imported in `global.css`
-3. Component uses `class:list` for conditional classes
-4. Purge/content configuration includes relevant files
 
 ### Map Not Loading
 
 **Check:**
-1. `public/places.json` exists and has valid data
-2. Leaflet CSS is imported (`src/styles/leaflet.css`)
+1. The Notion places database returns entries with a valid `latitude` and `longitude`
+2. Both Leaflet stylesheets load in `src/pages/places.astro` (the unpkg `<link>` and `src/styles/leaflet.css`)
 3. Component uses `client:only="solid-js"` directive
 4. Browser console for JavaScript errors
 
 ---
 
 ## Additional Resources
-
-### Official Documentation
-
-- **Astro:** https://docs.astro.build/
-- **Notion API:** https://developers.notion.com/
-- **Tailwind CSS:** https://tailwindcss.com/docs
-- **Solid.js:** https://www.solidjs.com/docs
 
 ### Project-Specific Files
 
@@ -1157,15 +838,6 @@ When making changes, consult these key files:
 - **Notion Sync:** `src/lib/notion-download.ts`
 - **Block Parsing:** `src/lib/notion-parse.ts`
 - **Styling Base:** `src/styles/global.css`
-- **Type Definitions:** `src/env.d.ts`
-
----
-
-## Version Information
-
-**Last Updated:** 2026-01-04
-**Astro Version:** 5.5.4
-**Project Version:** 2025.3.0
 
 ---
 
