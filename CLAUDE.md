@@ -46,6 +46,7 @@ This document provides comprehensive guidance for AI assistants working with thi
 - Custom MDX content collections
 - Per-page social preview images generated at build time with Satori
 - Playable contract bridge game with double dummy analysis (`/bridge`)
+- Tree shadow simulator with physically correct dappled light (`/dapple`)
 
 ---
 
@@ -56,6 +57,7 @@ This document provides comprehensive guidance for AI assistants working with thi
 ├── src/
 │   ├── components/          # UI components (Astro, React, Solid.js)
 │   │   ├── bridge/         # Bridge table UI (Solid.js)
+│   │   ├── dapple/         # Tree shadow canvas and controls (Solid.js)
 │   │   ├── Navigation.astro # Header navigation (Notion-powered)
 │   │   ├── Navigation.tsx   # React/Solid.js navigation wrapper
 │   │   ├── Head.astro      # SEO meta tags component
@@ -70,6 +72,7 @@ This document provides comprehensive guidance for AI assistants working with thi
 │   │   └── Layout.astro    # Main layout wrapper
 │   ├── lib/                # Core utilities and integrations
 │   │   ├── bridge/               # Bridge engine (rules, robots, analysis)
+│   │   ├── dapple/               # Tree shadow simulator (sun, trees, WebGL)
 │   │   ├── notion-client.ts      # Notion API client singleton
 │   │   ├── notion-cms.ts         # Database/block querying
 │   │   ├── notion-parse.ts       # Notion → Markdown converter
@@ -89,6 +92,7 @@ This document provides comprehensive guidance for AI assistants working with thi
 │   │   ├── blog/           # Blog listing and posts
 │   │   ├── projects/       # Projects listing and pages
 │   │   ├── bridge.astro    # Bridge game against three robots
+│   │   ├── dapple.astro    # Tree shadow simulator
 │   │   ├── read.astro      # Knowledge/reading log
 │   │   ├── places.astro    # Interactive places map
 │   │   ├── design.astro    # Design/style guide
@@ -531,6 +535,54 @@ responses, 200 random auctions that must terminate), `bridge-game` (a full board
 bid and played by robots, then reviewed, plus the replay's per-card positions),
 `bridge-share` (board code round trips, including passed out and redoubled
 boards), and `bridge-history` (storage, deduplication and junk in the store).
+
+---
+
+## Tree Shadow Simulator
+
+`/dapple` shows sunlight on the ground under trees, seen from straight above.
+Everything is computed in the browser with raw WebGL 2, with no library.
+
+A gap in the leaves is a pinhole, so each spot of light is an image of the sun's
+0.533° disc. All of the look follows from getting that right.
+
+### Engine (`src/lib/dapple/`)
+
+| File | Responsibility |
+| --- | --- |
+| `sun.ts` | Sun direction, color, spot size, and sample points on the disc |
+| `tree.ts` | Grows a tree model: trunk, limbs, twigs, about 36,000 leaves |
+| `grove.ts` | Where trees stand at a given density |
+| `slices.ts` | How height maps to texture channels, in TypeScript and GLSL |
+| `shaders.ts` | The three passes: canopy, light, ground |
+| `renderer.ts` | WebGL resources, culling and draw calls |
+| `drag.ts` | Turns a drag of the shadow into a sun position |
+
+### Key invariants
+
+- **Multiply along a ray, then add up the rays.** The light pass takes the
+  product of all slices for one point on the sun before it sums over the disc.
+  To blur each slice and multiply the results is cheaper and wrong.
+- **Slices live in the plane square to the sun.** A leaf and its shadow have the
+  same coordinates there, and the solar disc is a circle at every sun angle.
+  The stretch on the ground comes from the mapping back.
+- **Trunks are not sliced.** The first two channels hold wood below the crown as
+  coverage and height, so that its shadow softens continuously. Fixed slices
+  show a step there. `CROWN_FLOOR` must stay below the lowest leaf.
+- **Density adds trees and never moves them.** Each site has a fixed rank.
+- **No trunk stands in the picture.** The camera is above the canopy, which is
+  not drawn, so a trunk's base would look detached. `plantTrees` moves such a
+  tree to the edge of the largest zoom.
+- **Still air costs nothing.** The loop stops when the wind is zero.
+
+### Checking the light
+
+Unit tests (`dapple.test.ts`) cover the geometry. To check a change to the light
+pass, compare it with brute force: for each of 40 or more points on the disc,
+draw the canopy with the sun exactly there and no blur, and average the results.
+The renderer gave a correlation of 0.99 with a 56° sun and 0.98 at 25°. Use a
+scene with some light in it, because a dense grove is almost black and the
+number then means little.
 
 ---
 
