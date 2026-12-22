@@ -3,6 +3,7 @@ import {
   createEffect,
   createMemo,
   createSignal,
+  For,
   on,
   onCleanup,
   onMount,
@@ -17,21 +18,28 @@ import {
   QUALITIES,
   type Scene,
 } from "../../lib/dapple/renderer";
+import {
+  findPreset,
+  fromBearing,
+  PRESETS,
+  toBearing,
+} from "../../lib/dapple/presets";
 import { DEGREES, spotSize } from "../../lib/dapple/sun";
+import { CANOPY_MIDDLE } from "../../lib/dapple/tree";
 
 const COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
-const GAP_HEIGHT = 8;
+/** Of the lowest leaves, before any lift. */
+const LOWEST_LEAVES = 3;
+/** Of a leaf at size 1, in centimeters. */
+const LEAF_LENGTH = 8;
 /** Frames slower than this for a while mean the picture is too expensive. */
 const SLOW_FRAME = 1 / 38;
 const PATIENCE = 30;
 
-/** The top of the screen is north, and azimuth runs clockwise from east. */
-const toBearing = (azimuth: number) =>
-  (Math.round(azimuth / DEGREES + 90) + 720) % 360;
-const fromBearing = (bearing: number) => (bearing - 90) * DEGREES;
-
 const clamp = (value: number, low: number, high: number) =>
   Math.min(high, Math.max(low, value));
+
+const percent = (share: number) => `${Math.round(share * 100)}%`;
 
 const Slider: Component<{
   id: string;
@@ -48,7 +56,10 @@ const Slider: Component<{
       <label for={props.id} class="text-stone-600">
         {props.label}
       </label>
-      <output for={props.id} class="text-stone-900 tabular-nums">
+      <output
+        for={props.id}
+        class="whitespace-nowrap text-stone-900 tabular-nums"
+      >
         {props.text}
       </output>
     </div>
@@ -68,31 +79,26 @@ const Slider: Component<{
 
 const Dapple: Component = () => {
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const adjust = (preset: Scene): Scene =>
+    calm ? { ...preset, wind: 0 } : preset;
 
-  const [elevation, setElevation] = createSignal(56 * DEGREES);
-  const [azimuth, setAzimuth] = createSignal(fromBearing(215));
-  const [wind, setWind] = createSignal(calm ? 0 : 2.5);
-  const [density, setDensity] = createSignal(3.6);
-  const [foliage, setFoliage] = createSignal(0.52);
-  const [eclipse, setEclipse] = createSignal(0);
-  const [span, setSpan] = createSignal(4.5);
+  const [scene, setScene] = createSignal<Scene>(
+    adjust(findPreset(window.location.hash)?.scene ?? PRESETS[0].scene),
+  );
+  const set = (change: Partial<Scene>) =>
+    setScene((current) => ({ ...current, ...change }));
   const [open, setOpen] = createSignal(true);
   const [failure, setFailure] = createSignal("");
 
-  const scene = createMemo<Scene>(() => ({
-    elevation: elevation(),
-    azimuth: azimuth(),
-    wind: wind(),
-    density: density(),
-    foliage: foliage(),
-    eclipse: eclipse(),
-    span: span(),
-  }));
-
   const spot = createMemo(() => {
-    const { width, length } = spotSize(GAP_HEIGHT, elevation());
+    const { width, length } = spotSize(
+      CANOPY_MIDDLE + scene().lift,
+      scene().elevation,
+    );
     return `${(width * 100).toFixed(0)} × ${(length * 100).toFixed(0)} cm`;
   });
+
+  const bearing = () => toBearing(scene().azimuth);
 
   let canvas!: HTMLCanvasElement;
   let wake = () => {};
@@ -105,7 +111,7 @@ const Dapple: Component = () => {
     let previous = 0;
     let time = 0;
     let travel = 0;
-    let breeze = wind();
+    let breeze = scene().wind;
     let average = 1 / 60;
     let slowFrames = 0;
 
@@ -148,7 +154,7 @@ const Dapple: Component = () => {
       if (consecutive && elapsed < 0.5) watchSpeed(elapsed);
 
       const step = Math.min(elapsed, 0.1);
-      const target = wind();
+      const target = scene().wind;
       breeze += (target - breeze) * (1 - Math.exp(-step * 2.2));
       if (Math.abs(target - breeze) < 0.01) breeze = target;
       if (breeze > 0) {
@@ -171,6 +177,11 @@ const Dapple: Component = () => {
       request = 0;
       renderer = undefined;
     };
+    const followHash = () => {
+      const preset = findPreset(window.location.hash);
+      if (preset) setScene(adjust(preset.scene));
+    };
+    window.addEventListener("hashchange", followHash);
     canvas.addEventListener("webglcontextlost", lost);
     canvas.addEventListener("webglcontextrestored", start);
     const observer = new ResizeObserver(resize);
@@ -180,6 +191,7 @@ const Dapple: Component = () => {
     onCleanup(() => {
       cancelAnimationFrame(request);
       observer.disconnect();
+      window.removeEventListener("hashchange", followHash);
       canvas.removeEventListener("webglcontextlost", lost);
       canvas.removeEventListener("webglcontextrestored", start);
       renderer?.dispose();
@@ -188,9 +200,9 @@ const Dapple: Component = () => {
 
   const pointers = new Map<number, { x: number; y: number }>();
   const metersPerPixel = () =>
-    span() / Math.max(canvas.clientWidth, canvas.clientHeight);
+    scene().span / Math.max(canvas.clientWidth, canvas.clientHeight);
   const zoom = (factor: number) =>
-    setSpan((value) => clamp(value * factor, MIN_SPAN, MAX_SPAN));
+    set({ span: clamp(scene().span * factor, MIN_SPAN, MAX_SPAN) });
   const spread = () => {
     const [a, b] = [...pointers.values()];
     return Math.hypot(a.x - b.x, a.y - b.y);
@@ -209,14 +221,15 @@ const Dapple: Component = () => {
 
     if (pointers.size === 1) {
       const scale = metersPerPixel();
-      const sun = dragShadow(
-        elevation(),
-        azimuth(),
-        (event.clientX - last.x) * scale,
-        (event.clientY - last.y) * scale,
+      set(
+        dragShadow(
+          scene().elevation,
+          scene().azimuth,
+          (event.clientX - last.x) * scale,
+          (event.clientY - last.y) * scale,
+          CANOPY_MIDDLE + scene().lift,
+        ),
       );
-      setElevation(sun.elevation);
-      setAzimuth(sun.azimuth);
     } else if (pointers.size === 2) {
       zoom(before / Math.max(spread(), 1));
     }
@@ -258,10 +271,22 @@ const Dapple: Component = () => {
                   Dapple
                 </h1>
                 <p class="mt-1 text-stone-600">
-                  Each spot of light is an image of the sun, thrown through a
-                  gap in the leaves. Drag the shadows to move the sun. Scroll or
-                  pinch to zoom.
+                  Each spot of light is an image of the sun. Drag the shadows to
+                  move the sun. Scroll or pinch to zoom.
                 </p>
+                <nav aria-label="Presets" class="mt-2 flex gap-2">
+                  <For each={PRESETS}>
+                    {(preset) => (
+                      <a
+                        href={`#${preset.id}`}
+                        onClick={() => setScene(adjust(preset.scene))}
+                        class="border border-stone-400 px-3 py-1.5 text-stone-900 hover:border-stone-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900"
+                      >
+                        {preset.label}
+                      </a>
+                    )}
+                  </For>
+                </nav>
               </div>
             </Show>
             <button
@@ -286,75 +311,95 @@ const Dapple: Component = () => {
                 {failure()}
               </p>
             </Show>
-            <div class="grid grid-cols-2 gap-x-5 gap-y-1 sm:grid-cols-3">
+            <div class="grid grid-cols-2 gap-x-5 gap-y-1 sm:grid-cols-4">
               <Slider
                 id="dapple-elevation"
                 label="Sun height"
-                value={Math.round(elevation() / DEGREES)}
-                text={`${Math.round(elevation() / DEGREES)}°`}
+                value={Math.round(scene().elevation / DEGREES)}
+                text={`${Math.round(scene().elevation / DEGREES)}°`}
                 min={Math.round(MIN_ELEVATION / DEGREES)}
                 max={90}
                 step={1}
-                onInput={(value) => setElevation(value * DEGREES)}
+                onInput={(value) => set({ elevation: value * DEGREES })}
               />
               <Slider
                 id="dapple-azimuth"
                 label="Sun from"
-                value={toBearing(azimuth())}
-                text={`${toBearing(azimuth())}° ${COMPASS[Math.round(toBearing(azimuth()) / 45) % 8]}`}
+                value={bearing()}
+                text={`${bearing()}° ${COMPASS[Math.round(bearing() / 45) % 8]}`}
                 min={0}
                 max={359}
                 step={1}
-                onInput={(value) => setAzimuth(fromBearing(value))}
+                onInput={(value) => set({ azimuth: fromBearing(value) })}
               />
               <Slider
                 id="dapple-wind"
                 label="Wind"
-                value={wind()}
-                text={wind() === 0 ? "Still" : `${wind().toFixed(1)} m/s`}
+                value={scene().wind}
+                text={
+                  scene().wind === 0
+                    ? "Still"
+                    : `${scene().wind.toFixed(1)} m/s`
+                }
                 min={0}
                 max={12}
                 step={0.5}
-                onInput={setWind}
-              />
-              <Slider
-                id="dapple-density"
-                label="Trees"
-                value={density()}
-                text={`${density().toFixed(1)} per 100 m²`}
-                min={0.5}
-                max={5}
-                step={0.1}
-                onInput={setDensity}
-              />
-              <Slider
-                id="dapple-foliage"
-                label="Leaves"
-                value={foliage()}
-                text={
-                  foliage() === 0 ? "Bare" : `${Math.round(foliage() * 100)}%`
-                }
-                min={0}
-                max={1}
-                step={0.01}
-                onInput={setFoliage}
+                onInput={(wind) => set({ wind })}
               />
               <Slider
                 id="dapple-eclipse"
                 label="Eclipse"
-                value={eclipse()}
-                text={
-                  eclipse() === 0 ? "None" : `${Math.round(eclipse() * 100)}%`
-                }
+                value={scene().eclipse}
+                text={scene().eclipse === 0 ? "None" : percent(scene().eclipse)}
                 min={0}
                 max={0.92}
                 step={0.01}
-                onInput={setEclipse}
+                onInput={(eclipse) => set({ eclipse })}
+              />
+              <Slider
+                id="dapple-density"
+                label="Trees"
+                value={scene().density}
+                text={`${scene().density.toFixed(1)} / 100 m²`}
+                min={0.5}
+                max={5}
+                step={0.1}
+                onInput={(density) => set({ density })}
+              />
+              <Slider
+                id="dapple-lift"
+                label="Canopy from"
+                value={scene().lift + LOWEST_LEAVES}
+                text={`${scene().lift + LOWEST_LEAVES} m`}
+                min={LOWEST_LEAVES}
+                max={18}
+                step={1}
+                onInput={(height) => set({ lift: height - LOWEST_LEAVES })}
+              />
+              <Slider
+                id="dapple-foliage"
+                label="Leaves"
+                value={scene().foliage}
+                text={scene().foliage === 0 ? "Bare" : percent(scene().foliage)}
+                min={0}
+                max={1}
+                step={0.01}
+                onInput={(foliage) => set({ foliage })}
+              />
+              <Slider
+                id="dapple-leaf-size"
+                label="Leaf size"
+                value={Math.round(scene().leafSize * LEAF_LENGTH)}
+                text={`${Math.round(scene().leafSize * LEAF_LENGTH)} cm`}
+                min={4}
+                max={20}
+                step={1}
+                onInput={(length) => set({ leafSize: length / LEAF_LENGTH })}
               />
             </div>
             <p class="mt-2 hidden text-stone-600 sm:block">
-              With the sun at this height, a pinhole {GAP_HEIGHT} m up throws a
-              spot of <span class="text-stone-900 tabular-nums">{spot()}</span>.
+              A small gap in the middle of this canopy throws a spot of{" "}
+              <span class="text-stone-900 tabular-nums">{spot()}</span>.
             </p>
           </div>
         </section>

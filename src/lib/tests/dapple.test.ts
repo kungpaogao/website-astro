@@ -9,11 +9,13 @@ import {
 } from "../dapple/grove";
 import {
   CROWN_FLOOR,
+  crownSlices,
   sliceCoordinate,
   sliceHeight,
   SLICES,
   TRUNK_CHANNELS,
 } from "../dapple/slices";
+import { findPreset, fromBearing, PRESETS, toBearing } from "../dapple/presets";
 import {
   DEGREES,
   moonOffset,
@@ -23,6 +25,7 @@ import {
   sunColor,
 } from "../dapple/sun";
 import {
+  CANOPY_MIDDLE,
   CANOPY_TOP,
   CROWN_REACH,
   FLOATS_PER_ITEM,
@@ -114,18 +117,31 @@ describe("sun", () => {
 });
 
 describe("slices", () => {
+  const lifts = [0, 8, 15];
+
   it("covers the crown of the smallest and the largest tree", () => {
-    expect(sliceHeight(TRUNK_CHANNELS)).toBeCloseTo(CROWN_FLOOR, 9);
-    expect(sliceHeight(SLICES)).toBeGreaterThan(CANOPY_TOP * MAX_SCALE);
-    for (const height of [3.2, 5, 9, 14]) {
-      expect(sliceHeight(sliceCoordinate(height))).toBeCloseTo(height, 9);
+    for (const lift of lifts) {
+      const crown = crownSlices(lift);
+      expect(sliceHeight(TRUNK_CHANNELS, crown)).toBeCloseTo(crown.floor, 9);
+      expect(sliceHeight(SLICES, crown)).toBeGreaterThan(
+        CANOPY_TOP * MAX_SCALE + lift,
+      );
+      for (const height of [3.2, 5, 9, 14]) {
+        const coordinate = sliceCoordinate(height + lift, crown);
+        expect(sliceHeight(coordinate, crown)).toBeCloseTo(height + lift, 9);
+      }
     }
   });
 
   it("blurs every leaf within 15% of what its true height asks for", () => {
-    for (let h = CROWN_FLOOR; h < CANOPY_TOP * MAX_SCALE; h += 0.05) {
-      const slice = Math.floor(sliceCoordinate(h));
-      expect(Math.abs(sliceHeight(slice + 0.5) / h - 1)).toBeLessThan(0.15);
+    for (const lift of lifts) {
+      const crown = crownSlices(lift);
+      const top = CANOPY_TOP * MAX_SCALE + lift;
+      for (let h = crown.floor; h < top; h += 0.05) {
+        const slice = Math.floor(sliceCoordinate(h, crown));
+        const drawnAt = sliceHeight(slice + 0.5, crown);
+        expect(Math.abs(drawnAt / h - 1)).toBeLessThan(0.15);
+      }
     }
   });
 });
@@ -215,20 +231,43 @@ describe("drag", () => {
 
   it("moves the shadow of the canopy with the pointer", () => {
     const from = { elevation: 55 * DEGREES, azimuth: 2 };
-    const to = dragShadow(from.elevation, from.azimuth, 0.8, -0.5);
-    const a = shadow(from, 7.5);
-    const b = shadow(to, 7.5);
+    const to = dragShadow(from.elevation, from.azimuth, 0.8, -0.5, 16);
+    const a = shadow(from, 16);
+    const b = shadow(to, 16);
     expect(b[0] - a[0]).toBeCloseTo(0.8, 6);
     expect(b[1] - a[1]).toBeCloseTo(-0.5, 6);
   });
 
   it("passes through overhead to the other side", () => {
-    const over = dragShadow(88 * DEGREES, 0, 2, 0);
+    const over = dragShadow(88 * DEGREES, 0, 2, 0, 8);
     expect(Math.abs(over.azimuth)).toBeCloseTo(Math.PI, 6);
   });
 
   it("stops above the horizon", () => {
-    const low = dragShadow(20 * DEGREES, 0, -400, 0);
+    const low = dragShadow(20 * DEGREES, 0, -400, 0, 8);
     expect(low.elevation).toBe(MIN_ELEVATION);
+  });
+});
+
+describe("presets", () => {
+  it("opens from its own link", () => {
+    for (const preset of PRESETS) {
+      expect(findPreset(`#${preset.id}`)).toBe(preset);
+    }
+    expect(findPreset("")).toBeUndefined();
+  });
+
+  it("reads a bearing back as it was set", () => {
+    for (const bearing of [0, 45, 185, 359]) {
+      expect(toBearing(fromBearing(bearing))).toBe(bearing);
+    }
+  });
+
+  it("makes light balls wider than the leaves around the gaps", () => {
+    const { scene } = findPreset("#light-balls")!;
+    const spot = spotSize(CANOPY_MIDDLE + scene.lift, scene.elevation);
+    const averageWidth = 0.053 * scene.leafSize;
+    expect(spot.width).toBeGreaterThan(averageWidth * 1.4);
+    expect(spot.width / scene.span).toBeGreaterThan(0.05);
   });
 });

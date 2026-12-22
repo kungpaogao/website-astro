@@ -557,6 +557,7 @@ A gap in the leaves is a pinhole, so each spot of light is an image of the sun's
 | `shaders.ts` | The three passes: canopy, light, ground |
 | `renderer.ts` | WebGL resources, culling and draw calls |
 | `drag.ts` | Turns a drag of the shadow into a sun position |
+| `presets.ts` | Named scenes. `/dapple#light-balls` opens one directly |
 
 ### Key invariants
 
@@ -569,6 +570,12 @@ A gap in the leaves is a pinhole, so each spot of light is an image of the sun's
 - **Trunks are not sliced.** The first two channels hold wood below the crown as
   coverage and height, so that its shadow softens continuously. Fixed slices
   show a step there. `CROWN_FLOOR` must stay below the lowest leaf.
+- **Round spots need height.** A spot is round when the sun's image is larger
+  than the gap, and bright when it is not much larger. `lift` raises the whole
+  crown and `leafSize` widens the gaps. The slices follow `lift`.
+- **Exposure adapts.** The ground shader reads the mean light from the last mip
+  of the light buffer, because spots under a tall canopy are far dimmer than
+  open sun.
 - **Density adds trees and never moves them.** Each site has a fixed rank.
 - **No trunk stands in the picture.** The camera is above the canopy, which is
   not drawn, so a trunk's base would look detached. `plantTrees` moves such a
@@ -580,7 +587,7 @@ A gap in the leaves is a pinhole, so each spot of light is an image of the sun's
 Unit tests (`dapple.test.ts`) cover the geometry. To check a change to the light
 pass, compare it with brute force: for each of 40 or more points on the disc,
 draw the canopy with the sun exactly there and no blur, and average the results.
-The renderer gave a correlation of 0.99 with a 56° sun and 0.98 at 25°. Use a
+The renderer gave a correlation of 0.98 to 0.99 in both presets and at 25°. Use a
 scene with some light in it, because a dense grove is almost black and the
 number then means little.
 

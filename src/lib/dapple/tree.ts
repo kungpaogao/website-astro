@@ -12,6 +12,8 @@ export const FLOATS_PER_ITEM = 16;
 
 /** Nothing in an unscaled tree grows above this. */
 export const CANOPY_TOP = 13.7;
+/** About where most leaves are. */
+export const CANOPY_MIDDLE = 8;
 /** Nothing in an unscaled tree reaches farther from its trunk than this. */
 export const CROWN_REACH = 6.6;
 

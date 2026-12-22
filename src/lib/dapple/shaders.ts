@@ -27,6 +27,7 @@ uniform vec4 uTree;
 uniform vec4 uTreeState;
 uniform vec4 uWind;
 uniform float uTime;
+uniform float uLift;
 
 ${SLICE_GLSL}
 vec4 item(int index, int part) {
@@ -52,6 +53,11 @@ float noise(vec2 p) {
     mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x),
     f.y
   );
+}
+
+// A lift stretches the bare trunk and carries the crown up unchanged.
+float lifted(float height) {
+  return height + uLift * min(1.0, height / (uCrown.x - uLift));
 }
 
 vec3 turned(vec3 v) {
@@ -118,6 +124,7 @@ void cover(float alpha, float slice) {
 
 export const LEAF_VERTEX = `${CANOPY_COMMON}
 uniform float uFoliage;
+uniform float uLeafSize;
 out vec2 vLeaf;
 flat out float vSlice;
 
@@ -140,7 +147,9 @@ void main() {
 
   vec3 world = turned(base.xyz) * scale + vec3(uTree.x, 0.0, uTree.y);
   float push = gust(world.xz);
-  vec3 position = sway(world, base.y * scale, flex, push);
+  float height = base.y * scale;
+  world.y = lifted(height);
+  vec3 position = sway(world, height, flex, push);
 
   vec3 axis = turned(axisWidth.xyz);
   vec3 normal = turned(normalRank.xyz);
@@ -156,12 +165,12 @@ void main() {
   across = across * cos(roll) + normal * sin(roll);
   axis = normalize(axis + normal * nod + vec3(uWind.x, 0.0, uWind.y) * uWind.z * push * 0.7);
 
-  position += open * scale * (
+  position += open * scale * uLeafSize * (
     axis * corner.x * base.w + across * corner.y * axisWidth.w * 0.5
   );
 
   vLeaf = corner;
-  vSlice = floor(sliceCoordinate(base.y * scale));
+  vSlice = floor(sliceCoordinate(lifted(height)));
   gl_Position = place(flatten(position));
 }
 `;
@@ -193,6 +202,7 @@ const vec2 CORNERS[6] = vec2[6](
 
 vec2 joint(vec3 local, vec4 flex) {
   vec3 world = turned(local) * uTree.w + vec3(uTree.x, 0.0, uTree.y);
+  world.y = lifted(world.y);
   return flatten(sway(world, local.y * uTree.w, flex, gust(world.xz)));
 }
 
@@ -220,7 +230,7 @@ void main() {
 
   vAcross = corner.y * padded;
   vRadius = radius;
-  vHeight = mix(start.y, end.y, corner.x) * uTree.w;
+  vHeight = lifted(mix(start.y, end.y, corner.x) * uTree.w);
   gl_Position = place(position);
 }
 `;
@@ -239,9 +249,9 @@ void main() {
   if (alpha <= 0.0) discard;
   // Wood on the seam is drawn on both sides of it. Otherwise slanted rays would
   // slip through the joint.
-  cover(vHeight > CROWN_FLOOR * 0.96 ? alpha : 0.0, floor(sliceCoordinate(vHeight)));
-  if (vHeight < CROWN_FLOOR * 1.04) {
-    lowSlices.rg = alpha * vec2(1.0, clamp(vHeight / TRUNK_TOP, 0.0, 1.0));
+  cover(vHeight > uCrown.x * 0.96 ? alpha : 0.0, floor(sliceCoordinate(vHeight)));
+  if (vHeight < uCrown.x * 1.04) {
+    lowSlices.rg = alpha * vec2(1.0, clamp(vHeight / (uCrown.x * TRUNK_MARGIN), 0.0, 1.0));
   }
 }
 `;
@@ -301,7 +311,7 @@ void main() {
   // Trunks cover little of the ground, so most points can skip them.
   vec2 trunk = 1.0 - textureLod(uLow, vSlices, 5.0).rg;
   bool trunkNear = trunk.r > 0.0;
-  float trunkHeight = trunkNear ? min(trunk.g / trunk.r, 1.0) * TRUNK_TOP : 0.0;
+  float trunkHeight = trunkNear ? min(trunk.g / trunk.r, 1.0) * uCrown.x * TRUNK_MARGIN : 0.0;
   float trunkSpread = uTrunk.x * trunkHeight;
   float trunkLod = max(0.0, log2(max(trunkSpread * uTrunk.y, 1e-6)));
   for (int i = 0; i < uCount; i++) {
@@ -366,14 +376,22 @@ void main() {
   float mottle = 1.0 + (broad.z - 0.5) * 0.10 + (fine.z - 0.5) * 0.10;
   vec3 albedo = vec3(0.80, 0.765, 0.715) * mottle;
 
+  // The eye adapts to the scene as a whole. A spot of light under a tall canopy
+  // is a small part of the sun, and would look dim next to open ground.
+  vec4 average = textureLod(uLight, vec2(0.5), 16.0);
+  float level = dot(average.rgb * average.rgb, vec3(0.3, 0.6, 0.1));
+  float adapted = clamp(pow(0.085 / max(level, 1e-3), 0.55), 0.85, 5.0);
+
   // Leaves also let some light through. It leaves them in every direction, so
-  // it tints the shade and never sharpens it.
+  // it tints the shade and never sharpens it. A closed canopy hides the sky and
+  // passes little of either.
   float open = light.a;
-  vec3 sky = uSkyColor * mix(0.62, 1.0, open);
-  vec3 leafGlow = vec3(0.014, 0.020, 0.007) * (1.0 - open) * uSunColor;
+  float cover = mix(0.25, 1.0, smoothstep(0.0, 0.3, average.a));
+  vec3 sky = uSkyColor * mix(0.62, 1.0, open) * cover;
+  vec3 leafGlow = vec3(0.014, 0.018, 0.008) * (1.0 - open) * cover * uSunColor;
 
   vec3 lit = albedo * (uSunColor * direct * relief + sky + leafGlow);
-  vec3 mapped = tonemap(lit * uExposure);
+  vec3 mapped = tonemap(lit * uExposure * adapted);
   vec3 srgb = mix(
     mapped * 12.92,
     1.055 * pow(mapped, vec3(1.0 / 2.4)) - 0.055,

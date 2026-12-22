@@ -16,7 +16,13 @@ import {
   WOOD_FRAGMENT,
   WOOD_VERTEX,
 } from "./shaders";
-import { sliceHeight, SLICES, TRUNK_CHANNELS } from "./slices";
+import {
+  crownSlices,
+  sliceHeight,
+  SLICES,
+  TRUNK_CHANNELS,
+  type Crown,
+} from "./slices";
 import {
   sampleSun,
   SUN_RADIUS,
@@ -42,8 +48,12 @@ export interface Scene {
   wind: number;
   /** Trees per 100 m². */
   density: number;
+  /** Meters added to the height of every leaf. */
+  lift: number;
   /** 0 for bare branches, 1 for full leaf. */
   foliage: number;
+  /** 1 for leaves about 8 cm long. */
+  leafSize: number;
   /** 0 for a clear sun, 1 for a total eclipse. */
   eclipse: number;
   /** Meters of ground across the longer side of the screen. */
@@ -185,7 +195,7 @@ export class DappleRenderer {
   render(scene: Scene, time: number, travel: number) {
     const basis = sunBasis(scene.elevation, scene.azimuth);
     const view = this.view(scene.span);
-    const frame = this.frameCanopy(basis, view);
+    const frame = this.frameCanopy(basis, view, scene.lift);
 
     this.drawCanopy(scene, basis, frame, view, time, travel);
     this.drawLight(scene, basis, frame, view);
@@ -200,11 +210,12 @@ export class DappleRenderer {
   private frameCanopy(
     basis: SunBasis,
     [halfX, halfZ]: [number, number],
+    lift: number,
   ): Frame {
     const { side, up } = basis;
     const halfWidth = Math.abs(side[0]) * halfX + Math.abs(side[2]) * halfZ;
     const halfHeight = Math.abs(up[0]) * halfX + Math.abs(up[2]) * halfZ;
-    const penumbra = (HIGHEST_LEAF / basis.toSun[1]) * SUN_RADIUS;
+    const penumbra = ((HIGHEST_LEAF + lift) / basis.toSun[1]) * SUN_RADIUS;
     return {
       center: [0, 0],
       half: Math.max(halfWidth, halfHeight) + penumbra + 0.05,
@@ -229,6 +240,7 @@ export class DappleRenderer {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_COLOR);
 
+    const crown = crownSlices(scene.lift);
     const force = Math.pow(scene.wind / 12, 1.4);
     const flutter = 1 - Math.exp(-scene.wind / 3.5);
     for (const program of [this.leaf, this.wood]) {
@@ -245,6 +257,8 @@ export class DappleRenderer {
       );
       gl.uniform4f(program.uniform("uWind"), ...WIND_DIRECTION, force, travel);
       gl.uniform1f(program.uniform("uTime"), time);
+      gl.uniform1f(program.uniform("uLift"), scene.lift);
+      this.setCrown(program, crown);
       gl.uniform1f(
         program.uniform("uTexel"),
         (2 * frame.half) / quality.slices,
@@ -273,7 +287,7 @@ export class DappleRenderer {
     toSun: Vec3,
     [halfX, halfZ]: [number, number],
   ): PlantedTree[] {
-    const reach = HIGHEST_LEAF / toSun[1];
+    const reach = (HIGHEST_LEAF + scene.lift) / toSun[1];
     const shiftX = toSun[0] * reach;
     const shiftZ = toSun[2] * reach;
     const pad = CROWN_REACH * MAX_SCALE + SWAY_MARGIN;
@@ -314,10 +328,10 @@ export class DappleRenderer {
 
     const cos = Math.cos(planted.turn);
     const sin = Math.sin(planted.turn);
-    const flat = (p: Vec3): [number, number] => {
+    const flat = (p: Vec3, lift: number): [number, number] => {
       const world: Vec3 = [
         (cos * p[0] + sin * p[2]) * scale + planted.x,
-        p[1] * scale,
+        p[1] * scale + lift,
         (cos * p[2] - sin * p[0]) * scale + planted.z,
       ];
       return [dot(basis.side, world), dot(basis.up, world)];
@@ -325,8 +339,10 @@ export class DappleRenderer {
 
     const runs: Array<[number, number]> = [];
     for (const chunk of model.chunks) {
-      const [x, y] = flat(chunk.center);
-      const reach = frame.half + chunk.radius * scale + SWAY_MARGIN;
+      // Leaves move up by the lift. The trunk stretches by it from the ground.
+      const stretch = chunk.leafCount === 0 ? scene.lift / 2 : 0;
+      const [x, y] = flat(chunk.center, scene.lift - stretch);
+      const reach = frame.half + chunk.radius * scale + stretch + SWAY_MARGIN;
       if (
         Math.abs(x - frame.center[0]) > reach ||
         Math.abs(y - frame.center[1]) > reach
@@ -354,7 +370,10 @@ export class DappleRenderer {
       scale,
     );
     gl.uniform4f(program.uniform("uTreeState"), planted.seed, flutter, 0, 0);
-    if (isLeaf) gl.uniform1f(program.uniform("uFoliage"), foliage);
+    if (isLeaf) {
+      gl.uniform1f(program.uniform("uFoliage"), foliage);
+      gl.uniform1f(program.uniform("uLeafSize"), scene.leafSize);
+    }
     for (const [start, count] of runs) {
       gl.drawArrays(gl.TRIANGLES, start * 6, count * 6);
     }
@@ -374,20 +393,22 @@ export class DappleRenderer {
         gl.deleteTexture(this.lightBuffer.texture);
         gl.deleteFramebuffer(this.lightBuffer.framebuffer);
       }
-      const texture = this.texture(LIGHT_UNIT, width, height, 1);
+      const levels = Math.floor(Math.log2(Math.max(width, height))) + 1;
+      const texture = this.texture(LIGHT_UNIT, width, height, levels);
       this.lightBuffer = { texture, framebuffer: this.framebuffer([texture]) };
       this.lightSize = [width, height];
     }
 
     const sun = sampleSun(quality.samples, scene.eclipse);
+    const crown = crownSlices(scene.lift);
     const spreadPerMeter = SUN_RADIUS / toSun[1] / (2 * frame.half);
     // Each ray stands for its share of the disc, so it reads the slice at the
     // mip level whose texels are about as wide as that share.
-    const footprint = sun.spacing * 1.7 * quality.slices;
+    const footprint = sun.spacing * 2.4 * quality.slices;
     const spread = new Float32Array(SLICES);
     const lod = new Float32Array(SLICES);
     for (let slice = TRUNK_CHANNELS; slice < SLICES; slice++) {
-      spread[slice] = sliceHeight(slice + 0.5) * spreadPerMeter;
+      spread[slice] = sliceHeight(slice + 0.5, crown) * spreadPerMeter;
       lod[slice] = Math.max(0, Math.log2(spread[slice] * footprint));
     }
 
@@ -406,6 +427,7 @@ export class DappleRenderer {
       1 / frame.half,
       1 / frame.half,
     );
+    this.setCrown(light, crown);
     gl.uniform1i(light.uniform("uCount"), sun.count);
     gl.uniform2fv(light.uniform("uDisc"), sun.points);
     gl.uniform3fv(light.uniform("uWeight"), sun.weights);
@@ -430,6 +452,7 @@ export class DappleRenderer {
     gl.useProgram(ground.handle);
     gl.activeTexture(gl.TEXTURE0 + LIGHT_UNIT);
     gl.bindTexture(gl.TEXTURE_2D, this.lightBuffer.texture);
+    gl.generateMipmap(gl.TEXTURE_2D);
     gl.activeTexture(gl.TEXTURE0 + GRAIN_UNIT);
     gl.bindTexture(gl.TEXTURE_2D, this.grain);
     gl.uniform1i(ground.uniform("uLight"), LIGHT_UNIT);
@@ -440,6 +463,10 @@ export class DappleRenderer {
     gl.uniform3fv(ground.uniform("uSkyColor"), sky);
     gl.uniform1f(ground.uniform("uExposure"), exposure);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  private setCrown(program: Program, { floor, ratio }: Crown) {
+    this.gl.uniform2f(program.uniform("uCrown"), floor, 1 / Math.log(ratio));
   }
 
   private link(vertex: string, fragment: string): Program {
