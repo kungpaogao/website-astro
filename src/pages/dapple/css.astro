@@ -1,0 +1,21 @@
+---
+import type { Props } from "../../components/Head.astro";
+import CssDapple from "../../components/dapple/CssDapple.astro";
+import Layout from "../../layouts/Layout.astro";
+import { PRESETS } from "../../lib/dapple/presets";
+
+const layoutProps: Props = {
+  title: "Dapple in CSS",
+  description:
+    "Sunlight through trees, drawn with HTML and CSS alone. Blend modes trace the rays that WebGL traces in the original.",
+  path: "/dapple/css",
+};
+---
+
+<Layout
+  {...layoutProps}
+  isNavigationFixed={false}
+  bodyClassName="overscroll-none [&>header]:relative [&>header]:z-20"
+>
+  {PRESETS.map((preset) => <CssDapple {preset} />)}
+</Layout>

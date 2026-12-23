@@ -31,7 +31,7 @@ This document provides comprehensive guidance for AI assistants working with thi
 - Custom MDX content collections
 - Per-page social preview images generated at build time with Satori
 - Playable contract bridge game with double dummy analysis (`/bridge`)
-- Tree shadow simulator with physically correct dappled light (`/dapple`)
+- Tree shadow simulator with physically correct dappled light (`/dapple`), and the same light in HTML and CSS alone (`/dapple/css`)
 
 ---
 
@@ -42,7 +42,7 @@ website-astro/
 ├── src/
 │   ├── components/          # UI components (Astro, React, Solid.js)
 │   │   ├── bridge/         # Bridge table UI (Solid.js)
-│   │   ├── dapple/         # Tree shadow canvas and controls (Solid.js)
+│   │   ├── dapple/         # Tree shadows (Solid.js canvas, and Astro for the CSS version)
 │   │   ├── Navigation.astro # Header navigation (Notion-powered)
 │   │   ├── Navigation.tsx   # Solid.js menu, not imported by any page
 │   │   ├── Head.astro      # SEO meta tags component
@@ -77,6 +77,7 @@ website-astro/
 │   │   ├── projects/       # Projects listing and pages
 │   │   ├── bridge.astro    # Bridge game against three robots
 │   │   ├── dapple.astro    # Tree shadow simulator
+│   │   ├── dapple/         # The CSS version and its generated images
 │   │   ├── read.astro      # Knowledge/reading log
 │   │   ├── places.astro    # Interactive places map
 │   │   ├── design.astro    # Design/style guide
@@ -480,6 +481,9 @@ A gap in the leaves is a pinhole, so each spot of light is an image of the sun's
 | `renderer.ts` | WebGL resources, culling and draw calls |
 | `drag.ts` | Turns a drag of the shadow into a sun position |
 | `presets.ts` | Named scenes. `/dapple#light-balls` opens one directly |
+| `grain.ts` | Noise for the ground, for both versions |
+| `bake.ts` | Draws the canopy into images at build time, for the CSS version |
+| `css-scene.ts` | All numbers and images that the CSS version needs for a preset |
 
 ### Key invariants
 
@@ -512,6 +516,34 @@ draw the canopy with the sun exactly there and no blur, and average the results.
 The renderer gave a correlation of 0.98 to 0.99 in both presets and at 25°. Use a
 scene with some light in it, because a dense grove is almost black and the
 number then means little.
+
+### The CSS version (`/dapple/css`)
+
+The same picture with no JavaScript: `CssDapple.astro`, `css-dapple.css` and
+images from `src/pages/dapple/css/[picture].webp.ts`, all made at build time.
+
+- **One element is one ray to the sun.** It has the six slabs of the canopy as
+  backgrounds, multiplied by `background-blend-mode` and moved to where that ray
+  crosses each slab. This keeps the rule to multiply first and add up later.
+- **`screen` is the tone curve.** Many screened layers give `1 - exp(-light)`,
+  as in the shader. White `soft-light` on top is close to the sRGB curve.
+  `fitStrength` finds the exposure that makes up for the difference.
+- **Sliders are timelines.** The thumb of a range input has a `view-timeline`,
+  and its position runs the keyframes that set `--height` and the others. A
+  browser without scroll-driven animations shows the presets only.
+- **It matches at the sun of the preset.** The slabs are drawn along that sun
+  and repeat. When the sun moves, the spots still have the correct size and
+  shape, but they come from other leaves than in WebGL.
+- **Trunks in the crown must be in the slabs.** A trunk and the gaps next to it
+  block the same rays, so a blurred polygon there covers light that WebGL shows.
+  The polygon for that part fades in only when the sun moves.
+- **The air starts still.** Each frame of wind paints all rays again, and CSS
+  cannot lower its own quality.
+
+To check a change, compare a screenshot at 1280 × 800 with the WebGL page. Use
+wind 0 and hide the panels. The correlation was 0.995 for leaf shade and 0.994
+for light balls. The grove depends on the shape of the window, so other shapes
+match less.
 
 ---
 

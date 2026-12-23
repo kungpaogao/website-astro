@@ -1,4 +1,4 @@
-import { createRandom } from "./random";
+import { GRAIN_SIZE, grainPixels } from "./grain";
 import {
   MAX_DENSITY,
   MAX_SCALE,
@@ -35,6 +35,7 @@ import {
   CROWN_REACH,
   FLOATS_PER_ITEM,
   growTree,
+  TREE_SEEDS,
   type TreeModel,
 } from "./tree";
 import { dot, type Vec3 } from "./vec";
@@ -81,10 +82,8 @@ export const MIN_SPAN = 2;
 
 const HIGHEST_LEAF = CANOPY_TOP * MAX_SCALE;
 const WIND_DIRECTION: [number, number] = [Math.cos(0.5), Math.sin(0.5)];
-const TREE_SEEDS = [11, 23, 42];
 /** How far wind can carry a leaf from where it grew, in meters. */
 const SWAY_MARGIN = 0.9;
-const GRAIN_SIZE = 512;
 
 /** A texture unit for each sampler, fixed for the life of the renderer. */
 const ITEMS_UNIT = 0;
@@ -572,27 +571,9 @@ export class DappleRenderer {
     return texture;
   }
 
-  /** Slope in red and green, tone in blue. Tiles in both directions. */
   private grainTexture(): WebGLTexture {
     const { gl } = this;
-    const size = GRAIN_SIZE;
-    const height = tiledNoise(size, 7, [128, 64, 32, 16, 8], 0.72);
-    const tone = tiledNoise(size, 19, [96, 48, 16, 8, 4], 1.1);
-    const pixels = new Uint8Array(size * size * 4);
-    const at = (x: number, y: number) =>
-      height[((y + size) % size) * size + ((x + size) % size)];
-    const byte = (value: number) =>
-      Math.max(0, Math.min(255, Math.round((value * 0.5 + 0.5) * 255)));
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        const i = (y * size + x) * 4;
-        pixels[i] = byte((at(x + 1, y) - at(x - 1, y)) * 2.2);
-        pixels[i + 1] = byte((at(x, y + 1) - at(x, y - 1)) * 2.2);
-        pixels[i + 2] = byte(tone[y * size + x] * 1.4);
-        pixels[i + 3] = 255;
-      }
-    }
-
+    const pixels = grainPixels();
     const texture = gl.createTexture()!;
     gl.activeTexture(gl.TEXTURE0 + GRAIN_UNIT);
     gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -600,8 +581,8 @@ export class DappleRenderer {
       gl.TEXTURE_2D,
       0,
       gl.RGBA8,
-      size,
-      size,
+      GRAIN_SIZE,
+      GRAIN_SIZE,
       0,
       gl.RGBA,
       gl.UNSIGNED_BYTE,
@@ -615,42 +596,4 @@ export class DappleRenderer {
     );
     return texture;
   }
-}
-
-/** Value noise summed over `cells` grids, roughly within -1 to 1. */
-function tiledNoise(
-  size: number,
-  seed: number,
-  cells: number[],
-  falloff: number,
-): Float32Array {
-  const random = createRandom(seed);
-  const result = new Float32Array(size * size);
-  let weight = 1;
-  let total = 0;
-  for (const count of cells) {
-    const grid = Float32Array.from(
-      { length: count * count },
-      () => random() * 2 - 1,
-    );
-    for (let y = 0; y < size; y++) {
-      const v = (y / size) * count;
-      const j = Math.floor(v);
-      const fy = (v - j) * (v - j) * (3 - 2 * (v - j));
-      for (let x = 0; x < size; x++) {
-        const u = (x / size) * count;
-        const i = Math.floor(u);
-        const fx = (u - i) * (u - i) * (3 - 2 * (u - i));
-        const i1 = (i + 1) % count;
-        const j1 = (j + 1) % count;
-        const top = grid[j * count + i] * (1 - fx) + grid[j * count + i1] * fx;
-        const bottom =
-          grid[j1 * count + i] * (1 - fx) + grid[j1 * count + i1] * fx;
-        result[y * size + x] += weight * (top * (1 - fy) + bottom * fy);
-      }
-    }
-    total += weight;
-    weight *= falloff;
-  }
-  return result.map((value) => value / total);
 }

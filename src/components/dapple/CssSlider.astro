@@ -1,0 +1,34 @@
+---
+interface Props {
+  id: string;
+  label: string;
+  unit: string;
+  min: number;
+  max: number;
+  value: number;
+  /** Names the timeline in `css-dapple.css` that follows the thumb. */
+  drives: string;
+}
+
+const { id, label, unit, drives, ...range } = Astro.props;
+---
+
+<div>
+  <div class="flex items-baseline justify-between gap-2">
+    <label for={id} class="text-stone-600">
+      {label}<span class="sr-only">, {unit}</span>
+    </label>
+    <span
+      aria-hidden="true"
+      class={`dapple-readout dapple-readout-${drives} whitespace-nowrap text-stone-900 tabular-nums`}
+    ></span>
+  </div>
+  <input
+    id={id}
+    type="range"
+    {...range}
+    step="1"
+    autocomplete="off"
+    class={`dapple-range dapple-range-${drives} block h-7 w-full cursor-pointer accent-stone-900`}
+  />
+</div>
