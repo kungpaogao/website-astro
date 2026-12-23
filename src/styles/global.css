@@ -31,3 +31,15 @@ input[type="checkbox"]:disabled.task-list-item-checkbox {
 #nav-menu-state:target ~ #nav-menu-container .nav-menu-close {
   display: block;
 }
+
+/* Without anchor positioning the popover stays centred on screen, which is fine. */
+@supports (top: anchor(bottom)) {
+  [popover].info-tip {
+    inset: auto;
+    margin: 0;
+    top: calc(anchor(bottom) + 0.375rem);
+    /* 18rem is the panel's own width. */
+    left: clamp(0.75rem, anchor(left), 100vw - 18rem - 0.75rem);
+    position-try-fallbacks: flip-block;
+  }
+}

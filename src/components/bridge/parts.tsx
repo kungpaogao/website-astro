@@ -3,7 +3,7 @@
  */
 
 import clsx from "clsx";
-import { For, Show, type Component, type JSX } from "solid-js";
+import { createUniqueId, For, Show, type Component, type JSX } from "solid-js";
 import {
   bySuit,
   cardRank,
@@ -389,6 +389,45 @@ export const BiddingBox: Component<{
         </For>
       </div>
     </div>
+  );
+};
+
+/** A definition behind an icon, opened and dismissed by the browser. */
+export const InfoTip: Component<{
+  label: string;
+  children: JSX.Element;
+}> = (props) => {
+  const id = createUniqueId();
+  return (
+    <>
+      <button
+        type="button"
+        popovertarget={id}
+        aria-label={`What ${props.label} means`}
+        /* Sized and dropped so the circle centers on the cap height. */
+        class="inline-block cursor-pointer align-[-0.05em] text-stone-400 transition hover:text-stone-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-800"
+      >
+        <svg
+          viewBox="0 0 16 16"
+          aria-hidden="true"
+          class="block h-[0.85em] w-[0.85em]"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.4"
+        >
+          <circle cx="8" cy="8" r="6.4" />
+          <path d="M8 7.2v4" stroke-linecap="round" />
+          <circle cx="8" cy="4.6" r="0.8" fill="currentColor" stroke="none" />
+        </svg>
+      </button>
+      <span
+        id={id}
+        popover="auto"
+        class="info-tip w-72 max-w-[calc(100vw-2rem)] border border-stone-300 bg-white p-3 text-sm leading-relaxed font-normal text-stone-600 shadow-lg"
+      >
+        {props.children}
+      </span>
+    </>
   );
 };
 
