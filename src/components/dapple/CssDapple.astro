@@ -1,0 +1,261 @@
+---
+import "../../styles/css-dapple.css";
+import {
+  adaptedSun,
+  cssScene,
+  ECLIPSE_RANGE,
+  GRAIN_TILES,
+  HEIGHT_RANGE,
+  SUN_TURN,
+} from "../../lib/dapple/css-scene";
+import { PRESETS, type Preset } from "../../lib/dapple/presets";
+import { DEGREES, MOON_RADIUS, SUN_RADIUS } from "../../lib/dapple/sun";
+import CssSlider from "./CssSlider.astro";
+
+interface Props {
+  preset: Preset;
+}
+
+const { preset } = Astro.props;
+const { id, label, scene } = preset;
+const { bearing, tile, slabs, trunks, rays, strength, pictures } =
+  cssScene(preset);
+
+const WIND_ANGLE = 0.5;
+
+const round = (value: number) => +value.toFixed(5);
+const picture = (name: string) => `url(/dapple/css/${id}-${name}.webp)`;
+const list = (items: string[]) => items.join(", ");
+const css = (rules: Record<string, string | number>) =>
+  Object.entries(rules)
+    .map(([name, value]) => `${name}:${value}`)
+    .join(";");
+
+const height = Math.round(scene.elevation / DEGREES);
+const cot = 1 / Math.tan(scene.elevation);
+
+const settings = {
+  "--height": height,
+  "--bearing": bearing,
+  // Every ray is painted again for each frame of wind, and a style sheet cannot
+  // lower its own quality when that is slow. So the air starts still.
+  "--wind": 0,
+  "--eclipse": 0,
+};
+
+/** The sway in the canopy shader, for a point halfway along a limb. */
+const LIMB = 0.38;
+const sway = slabs.flatMap(({ height }, i) => {
+  const lever = round(Math.pow((height - scene.lift) / 12, 1.7));
+  const [trunk, limb] = [i * 0.9, i * 2.4];
+  const wave = (rate: number, phase: number) =>
+    `sin(var(--time) * ${rate} + ${round(phase)})`;
+  const along = `(${lever} * (0.38 * var(--push) + 0.1 * ${wave(1.35, trunk)}) + ${LIMB} * (0.12 * var(--push) + 0.07 * ${wave(2.3, limb)}))`;
+  const aside = `(${lever} * 0.06 * ${wave(1.1, trunk * 1.7)} + ${round(LIMB * 0.07)} * ${wave(1.9, limb * 2.1)})`;
+  const lifted = `(${round(LIMB * 0.16)} * ${wave(2.6, limb * 1.3)} * (0.4 + var(--push)))`;
+  const [cos, sin] = [round(Math.cos(WIND_ANGLE)), round(Math.sin(WIND_ANGLE))];
+  return [
+    [
+      `--sway-x-${i + 1}`,
+      `calc(var(--force) * (${cos} * ${along} - ${sin} * ${aside} - var(--shift-x) * ${lifted}))`,
+    ],
+    [
+      `--sway-y-${i + 1}`,
+      `calc(var(--force) * (${sin} * ${along} + ${cos} * ${aside} - var(--shift-y) * ${lifted}))`,
+    ],
+  ];
+});
+
+const fullSun = adaptedSun(scene.elevation);
+const [strengthR, strengthG, strengthB] = strength.map((value, c) =>
+  round(value / fullSun[c] / rays.length),
+);
+
+/** The share of the sun that the moon leaves, as the mean over all rays. */
+const uncovered = rays.map(({ across, chord }) => {
+  const start = Math.sqrt(MOON_RADIUS * MOON_RADIUS - across * across) - chord;
+  return `clamp(0, (var(--moon) - ${round(start)}) * ${round(0.5 / chord)}, 1)`;
+});
+
+const stage = {
+  "--metre": `calc(100cqmax / ${scene.span})`,
+  "--drawn-x": round(cot * Math.cos(scene.azimuth)),
+  "--drawn-y": round(cot * Math.sin(scene.azimuth)),
+  "--middle": round(8 + scene.lift),
+  "--strength-r": strengthR,
+  "--strength-g": strengthG,
+  "--strength-b": strengthB,
+  "--uncovered": `calc((${uncovered.join(" + ")}) / ${rays.length})`,
+  "--tile": tile,
+  ...Object.fromEntries(
+    slabs.map(({ height }, i) => [`--slab-${i + 1}`, round(height)]),
+  ),
+  "--slabs": list(slabs.map((_, i) => picture(`slab-${i + 1}`))),
+  ...Object.fromEntries(sway),
+};
+
+/**
+ * Every trunk is a polygon in a box that starts at its foot. Turning the box
+ * and scaling its length follows the sun without drawing anything again.
+ */
+const trunkParts = trunks.map(({ height, isInSlabs, trunks }) => ({
+  blur: round((height * SUN_RADIUS) / Math.sin(scene.elevation) / 2),
+  isInSlabs,
+  outlines: trunks.map(({ x, z, points }) => {
+    const length = Math.max(...points.map(({ along }) => along));
+    const half = Math.max(
+      ...points.map(({ aside, radius }) => Math.abs(aside) + radius),
+    );
+    const corner = (along: number, aside: number) =>
+      `${((along / length) * 100).toFixed(2)}% ${(50 + (aside / half) * 50).toFixed(1)}%`;
+    const outline = [
+      ...points.map((p) => corner(p.along, p.aside - p.radius)),
+      ...points.toReversed().map((p) => corner(p.along, p.aside + p.radius)),
+    ];
+    return css({
+      "--foot-x": x.toFixed(3),
+      "--foot-y": z.toFixed(3),
+      "--length": (length / cot).toFixed(3),
+      "--half": half.toFixed(3),
+      "clip-path": `polygon(${list(outline)})`,
+    });
+  }),
+}));
+---
+
+<section {id} class="dapple-scene" style={css(settings)}>
+  <div
+    class="dapple-ground"
+    role="img"
+    aria-label="Sunlight falling on the ground through the leaves of trees"
+  >
+    <div
+      class="dapple-stage"
+      style={`${css(stage)};--shade:${picture("shade")}`}
+    >
+      <div class="dapple-light">
+        {
+          rays.map(({ across, chord, along, weight }) => (
+            <i
+              class="dapple-ray"
+              style={css({
+                "--across": round(across),
+                "--chord": round(chord),
+                "--along": round(along),
+                "--r": round(weight[0]),
+                "--g": round(weight[1]),
+                "--b": round(weight[2]),
+              })}
+            />
+          ))
+        }
+        {
+          trunkParts.map(({ blur, isInSlabs, outlines }) => (
+            <div
+              class:list={["dapple-trunks", isInSlabs && "dapple-crown"]}
+              style={`--blur:calc(${blur} * var(--metre))`}
+            >
+              {outlines.map((style) => (
+                <i class="dapple-trunk" {style} />
+              ))}
+            </div>
+          ))
+        }
+        <div
+          class="dapple-grain"
+          style={css({
+            "background-image": `${picture("fine")}, ${picture("broad")}`,
+            "background-size": list(
+              Object.values(GRAIN_TILES).map((size) => {
+                const side = `calc(${round(size)} * var(--metre))`;
+                return `${side} ${side}`;
+              }),
+            ),
+          })}
+        >
+        </div>
+      </div>
+      <div class="dapple-gamma"></div>
+    </div>
+  </div>
+
+  <div
+    class="pointer-events-none fixed inset-x-0 bottom-0 z-10 mx-auto max-w-prose px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-0"
+  >
+    <details
+      open
+      class="dapple-panel pointer-events-auto ml-auto w-fit border border-stone-300 bg-stone-50/95 text-sm open:w-full"
+    >
+      <summary
+        class="relative z-10 ml-auto w-fit cursor-pointer list-none px-4 py-3 text-stone-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-stone-900 [&::-webkit-details-marker]:hidden"
+      >
+        <span class="dapple-panel-closed">Controls</span>
+        <span class="dapple-panel-open">Hide</span>
+      </summary>
+      <div class="-mt-8 px-4 pb-3">
+        <h1 class="mr-14 font-serif text-xl leading-tight text-stone-900">
+          Dapple in CSS
+        </h1>
+        <p class="mt-1 mr-14 text-stone-600">
+          The same light as <a class="underline" href={`/dapple#${id}`}
+            >the WebGL version</a
+          >, but the style sheet does all of it. Each ray to the sun is one
+          element that multiplies images of the leaves.
+        </p>
+        <nav aria-label="Presets" class="mt-2 flex gap-2">
+          {
+            PRESETS.map((other) => (
+              <a
+                href={`#${other.id}`}
+                aria-current={other.id === id ? "true" : undefined}
+                class="border border-stone-400 px-3 py-1.5 text-stone-900 hover:border-stone-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900 aria-[current]:border-stone-900 aria-[current]:bg-stone-900 aria-[current]:text-stone-50"
+              >
+                {other.label}
+              </a>
+            ))
+          }
+        </nav>
+        <fieldset
+          class="dapple-sliders mt-3 grid grid-cols-2 gap-x-5 gap-y-1 sm:grid-cols-4"
+        >
+          <legend class="sr-only">{label}</legend>
+          <CssSlider
+            id={`${id}-sun-height`}
+            label="Sun height"
+            sets="--height"
+            unit="°"
+            {...HEIGHT_RANGE}
+            value={height}
+          />
+          <CssSlider
+            id={`${id}-sun-from`}
+            label="Sun from"
+            sets="--bearing"
+            unit="°"
+            min={bearing - SUN_TURN}
+            max={bearing + SUN_TURN}
+            value={bearing}
+          />
+          <CssSlider
+            id={`${id}-sun-wind`}
+            label="Wind"
+            sets="--wind"
+            unit=" m/s"
+            min={0}
+            max={12}
+            step={0.1}
+            value={0}
+          />
+          <CssSlider
+            id={`${id}-sun-eclipse`}
+            label="Eclipse"
+            sets="--eclipse"
+            unit="%"
+            {...ECLIPSE_RANGE}
+            value={0}
+          />
+        </fieldset>
+      </div>
+    </details>
+  </div>
+</section>

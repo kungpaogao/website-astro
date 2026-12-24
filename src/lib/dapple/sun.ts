@@ -13,7 +13,7 @@ export const DEGREES = Math.PI / 180;
 export const SUN_RADIUS = Math.tan(0.2665 * DEGREES);
 
 /** The moon at a total eclipse, relative to the sun. */
-const MOON_RADIUS = 1.03;
+export const MOON_RADIUS = 1.03;
 
 export type Rgb = [number, number, number];
 

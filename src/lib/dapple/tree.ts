@@ -10,6 +10,9 @@ import { add, cross, normalize, rotate, type Vec3 } from "./vec";
 /** Both leaves and wood are stored as four RGBA texels per item. */
 export const FLOATS_PER_ITEM = 16;
 
+/** One for each of the tree shapes that a grove is planted with. */
+export const TREE_SEEDS = [11, 23, 42];
+
 /** Nothing in an unscaled tree grows above this. */
 export const CANOPY_TOP = 13.7;
 /** About where most leaves are. */

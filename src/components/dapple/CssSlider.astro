@@ -1,0 +1,53 @@
+---
+interface Props {
+  id: string;
+  label: string;
+  /** The variable of the style sheet that follows the slider. */
+  sets: string;
+  unit: string;
+  min: number;
+  max: number;
+  step?: number;
+  value: number;
+}
+
+const { id, label, sets, unit, step = 1, ...range } = Astro.props;
+const text = `${range.value}${unit}`;
+---
+
+<div>
+  <div class="flex items-baseline justify-between gap-2">
+    <label for={id} class="text-stone-600">{label}</label>
+    <output for={id} class="whitespace-nowrap text-stone-900 tabular-nums"
+      >{text}</output
+    >
+  </div>
+  <input
+    {id}
+    type="range"
+    {...range}
+    {step}
+    data-sets={sets}
+    data-unit={unit}
+    aria-valuetext={text}
+    autocomplete="off"
+    class="dapple-range block h-7 w-full cursor-pointer accent-stone-900"
+  />
+</div>
+
+<script>
+  // This passes on one number. The style sheet works out everything from it.
+  for (const input of document.querySelectorAll<HTMLInputElement>(
+    ".dapple-range",
+  )) {
+    const { sets, unit } = input.dataset as { sets: string; unit: string };
+    input.addEventListener("input", () => {
+      const text = `${input.value}${unit}`;
+      input
+        .closest<HTMLElement>(".dapple-scene")!
+        .style.setProperty(sets, input.value);
+      input.setAttribute("aria-valuetext", text);
+      document.querySelector(`output[for="${input.id}"]`)!.textContent = text;
+    });
+  }
+</script>
