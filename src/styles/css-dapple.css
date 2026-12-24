@@ -1,26 +1,29 @@
 /*
- * Dappled light with no JavaScript. See src/lib/dapple/css-scene.ts.
+ * Dappled light from a style sheet. See src/lib/dapple/css-scene.ts.
+ *
+ * --height, --bearing, --wind and --eclipse are the only input. The rest follows
+ * from them and from the numbers that the build adds for each preset.
  *
  * World units are meters. --metre is the length of one on the screen.
  */
 
 @property --height {
-  syntax: "<integer>";
+  syntax: "<number>";
   inherits: true;
   initial-value: 60;
 }
 @property --bearing {
-  syntax: "<integer>";
+  syntax: "<number>";
   inherits: true;
   initial-value: 180;
 }
 @property --wind {
-  syntax: "<integer>";
+  syntax: "<number>";
   inherits: true;
   initial-value: 0;
 }
 @property --eclipse {
-  syntax: "<integer>";
+  syntax: "<number>";
   inherits: true;
   initial-value: 0;
 }
@@ -142,10 +145,30 @@
   --side-y: calc(-1 * cos(var(--sun-at)) * var(--radius) / var(--sin));
   --up-x: calc(cos(var(--sun-at)) * var(--radius) / pow(var(--sin), 2));
   --up-y: calc(sin(var(--sun-at)) * var(--radius) / pow(var(--sin), 2));
+  /* Sunlight through the air, as in sun.ts, and an eye that adapts to it. */
+  --extra: calc(
+    1 / (var(--sin) + 0.15 * pow(var(--height) + 3.885, -1.253)) - 1.153608
+  );
+  --red: calc(1 * exp(-0.1 * var(--extra)) * var(--sin));
+  --green: calc(0.9 * exp(-0.16 * var(--extra)) * var(--sin));
+  --blue: calc(0.74 * exp(-0.29 * var(--extra)) * var(--sin));
+  --adapt: calc(
+    3.5 /
+      (
+        0.3 * var(--red) + 0.6 * var(--green) + 0.1 * var(--blue) + 0.07 *
+          pow(var(--sin), 0.45)
+      )
+  );
+  --sun-r: calc(var(--red) * var(--adapt));
+  --sun-g: calc(var(--green) * var(--adapt));
+  --sun-b: calc(var(--blue) * var(--adapt));
+
   /* From the middle of the sun to that of the moon, in solar radii. */
   --moon: calc(2.03 * (1 - var(--eclipse) / 100));
+  /* Makes up for the light an eclipse takes, less what the eye notices. */
+  --gain: calc((1 - 0.0035 * var(--eclipse)) / var(--uncovered));
 
-  --force: pow(var(--wind) / 120, 1.4);
+  --force: pow(var(--wind) / 12, 1.4);
   --push: calc(
     0.5 + 0.25 * sin(var(--time) * 0.9) + 0.12 * sin(var(--time) * 2.1 + 1)
   );
@@ -298,7 +321,7 @@
   .dapple-scene {
     --wind: 0 !important;
   }
-  .dapple-sliders > :has(.dapple-range-wind) {
+  .dapple-sliders > :has([data-sets="--wind"]) {
     display: none;
   }
 }
@@ -309,79 +332,10 @@
   }
 }
 
-/* The thumb of a range input is a view timeline of the input that clips it, so
-   an animation can read where it is. */
-.dapple-sliders,
-.dapple-readout {
-  display: none;
-}
-
-@supports (animation-timeline: view()) and (timeline-scope: --height-thumb) {
+@media (scripting: none) {
   .dapple-sliders {
-    display: grid;
-  }
-  .dapple-readout {
-    display: inline;
-  }
-  .dapple-no-sliders {
     display: none;
   }
-
-  .dapple-range {
-    overflow: hidden;
-  }
-  .dapple-range-height::-webkit-slider-thumb {
-    view-timeline: --height-thumb inline;
-  }
-  .dapple-range-bearing::-webkit-slider-thumb {
-    view-timeline: --bearing-thumb inline;
-  }
-  .dapple-range-wind::-webkit-slider-thumb {
-    view-timeline: --wind-thumb inline;
-  }
-  .dapple-range-eclipse::-webkit-slider-thumb {
-    view-timeline: --eclipse-thumb inline;
-  }
-
-  .dapple-scene {
-    timeline-scope:
-      --height-thumb, --bearing-thumb, --wind-thumb, --eclipse-thumb;
-    animation-name:
-      var(--animate-height), var(--animate-bearing), dapple-wind,
-      var(--animate-eclipse);
-    animation-duration: 1ms;
-    animation-timing-function: linear;
-    animation-fill-mode: both;
-    animation-timeline:
-      --height-thumb, --bearing-thumb, --wind-thumb, --eclipse-thumb;
-    animation-range: contain;
-  }
-}
-
-@keyframes dapple-wind {
-  from {
-    --wind: 120;
-  }
-  to {
-    --wind: 0;
-  }
-}
-
-.dapple-readout-height::after {
-  counter-reset: n var(--height);
-  content: counter(n) "°";
-}
-.dapple-readout-bearing::after {
-  counter-reset: n var(--bearing);
-  content: counter(n) "°";
-}
-.dapple-readout-wind::after {
-  counter-reset: n round(down, var(--wind) / 10, 1) tenths mod(var(--wind), 10);
-  content: counter(n) "." counter(tenths) " m/s";
-}
-.dapple-readout-eclipse::after {
-  counter-reset: n var(--eclipse);
-  content: counter(n) "%";
 }
 
 .dapple-panel[open] .dapple-panel-closed,

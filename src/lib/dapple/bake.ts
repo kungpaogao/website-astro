@@ -1,8 +1,8 @@
 /**
- * Draws the canopy to images on the CPU, for the version of the page that has
- * no JavaScript. The slices are the ones that the WebGL version draws in still
- * air, but seen on the ground along the preset's sun instead of in the plane
- * square to it, so that CSS can place them with a plain translation.
+ * Draws the canopy to images on the CPU, for the CSS version of the page. The
+ * slices are the ones that the WebGL version draws in still air, but seen on
+ * the ground along the sun of the preset instead of in the plane square to it,
+ * so that CSS can place them with a plain translation.
  */
 
 import {

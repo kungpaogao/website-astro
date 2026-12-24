@@ -1,16 +1,15 @@
 ---
 import "../../styles/css-dapple.css";
 import {
+  adaptedSun,
   cssScene,
   ECLIPSE_RANGE,
-  eclipseGain,
   GRAIN_TILES,
   HEIGHT_RANGE,
   SUN_TURN,
-  sunlightRatio,
 } from "../../lib/dapple/css-scene";
 import { PRESETS, type Preset } from "../../lib/dapple/presets";
-import { DEGREES, SUN_RADIUS } from "../../lib/dapple/sun";
+import { DEGREES, MOON_RADIUS, SUN_RADIUS } from "../../lib/dapple/sun";
 import CssSlider from "./CssSlider.astro";
 
 interface Props {
@@ -42,10 +41,6 @@ const settings = {
   // lower its own quality when that is slow. So the air starts still.
   "--wind": 0,
   "--eclipse": 0,
-  "--gain": 1,
-  "--sun-r": 1,
-  "--sun-g": 1,
-  "--sun-b": 1,
 };
 
 /** The sway in the canopy shader, for a point halfway along a limb. */
@@ -71,14 +66,26 @@ const sway = slabs.flatMap(({ height }, i) => {
   ];
 });
 
+const fullSun = adaptedSun(scene.elevation);
+const [strengthR, strengthG, strengthB] = strength.map((value, c) =>
+  round(value / fullSun[c] / rays.length),
+);
+
+/** The share of the sun that the moon leaves, as the mean over all rays. */
+const uncovered = rays.map(({ across, chord }) => {
+  const start = Math.sqrt(MOON_RADIUS * MOON_RADIUS - across * across) - chord;
+  return `clamp(0, (var(--moon) - ${round(start)}) * ${round(0.5 / chord)}, 1)`;
+});
+
 const stage = {
   "--metre": `calc(100cqmax / ${scene.span})`,
   "--drawn-x": round(cot * Math.cos(scene.azimuth)),
   "--drawn-y": round(cot * Math.sin(scene.azimuth)),
   "--middle": round(8 + scene.lift),
-  "--strength-r": round(strength[0] / rays.length),
-  "--strength-g": round(strength[1] / rays.length),
-  "--strength-b": round(strength[2] / rays.length),
+  "--strength-r": strengthR,
+  "--strength-g": strengthG,
+  "--strength-b": strengthB,
+  "--uncovered": `calc((${uncovered.join(" + ")}) / ${rays.length})`,
   "--tile": tile,
   ...Object.fromEntries(
     slabs.map(({ height }, i) => [`--slab-${i + 1}`, round(height)]),
@@ -114,47 +121,9 @@ const trunkParts = trunks.map(({ height, isInSlabs, trunks }) => ({
     });
   }),
 }));
-
-/** Tables that CSS interpolates while a slider moves. */
-const steps = (
-  { min, max }: { min: number; max: number },
-  rules: (value: number) => Record<string, string | number>,
-) =>
-  Array.from({ length: 10 }, (_, i) => {
-    const at = i / 9;
-    // The thumb leaves its timeline at the low end, so 100% is the minimum.
-    return `${round((1 - at) * 100)}%{${css(rules(min + at * (max - min)))}}`;
-  }).join("");
-
-const tables = `
-@keyframes ${id}-height {${steps(HEIGHT_RANGE, (degrees) => {
-  const [r, g, b] = sunlightRatio(degrees * DEGREES, scene.elevation);
-  return {
-    "--height": Math.round(degrees),
-    "--sun-r": round(r),
-    "--sun-g": round(g),
-    "--sun-b": round(b),
-  };
-})}}
-@keyframes ${id}-bearing {from{--bearing:${bearing + SUN_TURN}}to{--bearing:${bearing - SUN_TURN}}}
-@keyframes ${id}-eclipse {${steps(ECLIPSE_RANGE, (percent) => ({
-  "--eclipse": Math.round(percent),
-  "--gain": round(eclipseGain(rays, percent / 100)),
-}))}}`;
 ---
 
-<section
-  {id}
-  class="dapple-scene"
-  style={css({
-    ...settings,
-    "--animate-height": `${id}-height`,
-    "--animate-bearing": `${id}-bearing`,
-    "--animate-eclipse": `${id}-eclipse`,
-  })}
->
-  <style is:inline is:global set:html={tables}></style>
-
+<section {id} class="dapple-scene" style={css(settings)}>
   <div
     class="dapple-ground"
     role="img"
@@ -230,8 +199,8 @@ const tables = `
         <p class="mt-1 mr-14 text-stone-600">
           The same light as <a class="underline" href={`/dapple#${id}`}
             >the WebGL version</a
-          >, with no JavaScript. Each ray to the sun is one element that
-          multiplies images of the leaves.
+          >, but the style sheet does all of it. Each ray to the sun is one
+          element that multiplies images of the leaves.
         </p>
         <nav aria-label="Presets" class="mt-2 flex gap-2">
           {
@@ -253,16 +222,16 @@ const tables = `
           <CssSlider
             id={`${id}-sun-height`}
             label="Sun height"
-            unit="in degrees"
-            drives="height"
+            sets="--height"
+            unit="°"
             {...HEIGHT_RANGE}
             value={height}
           />
           <CssSlider
             id={`${id}-sun-from`}
             label="Sun from"
-            unit="as a bearing in degrees"
-            drives="bearing"
+            sets="--bearing"
+            unit="°"
             min={bearing - SUN_TURN}
             max={bearing + SUN_TURN}
             value={bearing}
@@ -270,25 +239,22 @@ const tables = `
           <CssSlider
             id={`${id}-sun-wind`}
             label="Wind"
-            unit="in tenths of a meter per second"
-            drives="wind"
+            sets="--wind"
+            unit=" m/s"
             min={0}
-            max={120}
+            max={12}
+            step={0.1}
             value={0}
           />
           <CssSlider
             id={`${id}-sun-eclipse`}
             label="Eclipse"
-            unit="in percent"
-            drives="eclipse"
+            sets="--eclipse"
+            unit="%"
             {...ECLIPSE_RANGE}
             value={0}
           />
         </fieldset>
-        <p class="dapple-no-sliders mt-2 text-stone-600">
-          The sliders need scroll-driven animations, which this browser does not
-          have.
-        </p>
       </div>
     </details>
   </div>

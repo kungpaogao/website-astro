@@ -1,5 +1,5 @@
 /**
- * Everything the version of the page without JavaScript needs to know about a
+ * Everything the CSS version of the page needs to know about a
  * preset: the images it stacks up and the numbers in its style sheet.
  *
  * Each ray to the sun is one element. It multiplies the slabs of the canopy
@@ -127,11 +127,10 @@ function illumination(elevation: number) {
   return { sun, sky, exposure: 3.5 / brightest };
 }
 
-/** Full sunlight at a height of the sun, relative to that at another. */
-export function sunlightRatio(elevation: number, reference: number): Rgb {
-  const a = illumination(elevation);
-  const b = illumination(reference);
-  return mapRgb((c) => (a.sun[c] * a.exposure) / (b.sun[c] * b.exposure));
+/** Full sunlight on the ground once the eye has adapted to it. */
+export function adaptedSun(elevation: number): Rgb {
+  const { sun, exposure } = illumination(elevation);
+  return mapRgb((c) => sun[c] * exposure);
 }
 
 function spreadRays(count: number): Ray[] {
@@ -149,21 +148,6 @@ function spreadRays(count: number): Ray[] {
       weight: mapRgb((c) => weights[i * 3 + c] * count),
     };
   });
-}
-
-/** The part of a ray's chord that the moon leaves uncovered. */
-function uncovered({ across, chord }: Ray, eclipse: number): number {
-  const edge =
-    moonOffset(eclipse) -
-    Math.sqrt(Math.max(0, MOON_RADIUS * MOON_RADIUS - across * across));
-  return Math.max(0, Math.min(chord, edge) + chord) / (2 * chord);
-}
-
-/** Makes up for the rays that an eclipse dims, less what the eye notices. */
-export function eclipseGain(rays: Ray[], eclipse: number): number {
-  const left =
-    rays.reduce((sum, ray) => sum + uncovered(ray, eclipse), 0) / rays.length;
-  return (1 - 0.35 * eclipse) / left;
 }
 
 function readSlab({ size, through }: Slab, tile: number) {

@@ -31,7 +31,7 @@ This document provides comprehensive guidance for AI assistants working with thi
 - Custom MDX content collections
 - Per-page social preview images generated at build time with Satori
 - Playable contract bridge game with double dummy analysis (`/bridge`)
-- Tree shadow simulator with physically correct dappled light (`/dapple`), and the same light in HTML and CSS alone (`/dapple/css`)
+- Tree shadow simulator with physically correct dappled light (`/dapple`), and the same light computed by a style sheet (`/dapple/css`)
 
 ---
 
@@ -519,18 +519,20 @@ number then means little.
 
 ### The CSS version (`/dapple/css`)
 
-The same picture with no JavaScript: `CssDapple.astro`, `css-dapple.css` and
-images from `src/pages/dapple/css/[picture].webp.ts`, all made at build time.
+The same picture from a style sheet: `CssDapple.astro`, `css-dapple.css` and
+images from `src/pages/dapple/css/[picture].webp.ts`, which the build makes.
 
+- **JavaScript only passes on the sliders.** It writes `--height`, `--bearing`,
+  `--wind` and `--eclipse`. The style sheet works out the rest, and
+  `dapple-css.test.ts` evaluates its formulas and compares them with `sun.ts`.
+  An earlier version read the thumbs with `view-timeline`. WebKit says that it
+  supports this, but it never updates the position.
 - **One element is one ray to the sun.** It has the six slabs of the canopy as
   backgrounds, multiplied by `background-blend-mode` and moved to where that ray
   crosses each slab. This keeps the rule to multiply first and add up later.
 - **`screen` is the tone curve.** Many screened layers give `1 - exp(-light)`,
   as in the shader. White `soft-light` on top is close to the sRGB curve.
   `fitStrength` finds the exposure that makes up for the difference.
-- **Sliders are timelines.** The thumb of a range input has a `view-timeline`,
-  and its position runs the keyframes that set `--height` and the others. A
-  browser without scroll-driven animations shows the presets only.
 - **It matches at the sun of the preset.** The slabs are drawn along that sun
   and repeat. When the sun moves, the spots still have the correct size and
   shape, but they come from other leaves than in WebGL.
@@ -543,7 +545,7 @@ images from `src/pages/dapple/css/[picture].webp.ts`, all made at build time.
 To check a change, compare a screenshot at 1280 × 800 with the WebGL page. Use
 wind 0 and hide the panels. The correlation was 0.995 for leaf shade and 0.994
 for light balls. The grove depends on the shape of the window, so other shapes
-match less.
+match less. Check WebKit and Firefox too, because blending is not the same there.
 
 ---
 
