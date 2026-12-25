@@ -32,6 +32,7 @@ This document provides comprehensive guidance for AI assistants working with thi
 - Per-page social preview images generated at build time with Satori
 - Playable contract bridge game with double dummy analysis (`/bridge`)
 - Tree shadow simulator with physically correct dappled light (`/dapple`)
+- Minesweeper pattern lessons and generated puzzles (`/minesweeper`)
 
 ---
 
@@ -43,6 +44,7 @@ website-astro/
 │   ├── components/          # UI components (Astro, React, Solid.js)
 │   │   ├── bridge/         # Bridge table UI (Solid.js)
 │   │   ├── dapple/         # Tree shadow canvas and controls (Solid.js)
+│   │   ├── minesweeper/    # Pattern lessons and practice (Solid.js)
 │   │   ├── Navigation.astro # Header navigation (Notion-powered)
 │   │   ├── Navigation.tsx   # Solid.js menu, not imported by any page
 │   │   ├── Head.astro      # SEO meta tags component
@@ -58,6 +60,7 @@ website-astro/
 │   ├── lib/                # Core utilities and integrations
 │   │   ├── bridge/               # Bridge engine (rules, robots, analysis)
 │   │   ├── dapple/               # Tree shadow simulator (sun, trees, WebGL)
+│   │   ├── minesweeper/          # Puzzle solver, reasoning steps, generator
 │   │   ├── notion-client.ts      # Notion API client singleton
 │   │   ├── notion-cms.ts         # Database/block querying
 │   │   ├── notion-parse.ts       # Notion → Markdown converter
@@ -77,6 +80,7 @@ website-astro/
 │   │   ├── projects/       # Projects listing and pages
 │   │   ├── bridge.astro    # Bridge game against three robots
 │   │   ├── dapple.astro    # Tree shadow simulator
+│   │   ├── minesweeper.astro # Minesweeper patterns
 │   │   ├── read.astro      # Knowledge/reading log
 │   │   ├── places.astro    # Interactive places map
 │   │   ├── design.astro    # Design/style guide
@@ -218,7 +222,7 @@ Notion Databases → Pre-build Sync → Local MDX Files → Astro Build → Stat
 ### 2. Multi-Framework Strategy
 
 - **Astro:** Layouts, routing, static content, and images (`<Image />` from `astro:assets`)
-- **Solid.js:** Interactive components (map, bridge, dapple), loaded with `client:only="solid-js"`
+- **Solid.js:** Interactive components (map, bridge, dapple, minesweeper), loaded with `client:only="solid-js"`
 - **React:** Only supports Satori. The integration's `include` in `astro.config.mjs` covers `satori.tsx` and nothing else
 
 ### 3. Build-Time Data Fetching
@@ -512,6 +516,31 @@ draw the canopy with the sun exactly there and no blur, and average the results.
 The renderer gave a correlation of 0.98 to 0.99 in both presets and at 25°. Use a
 scene with some light in it, because a dense grove is almost black and the
 number then means little.
+
+---
+
+## Minesweeper Patterns
+
+`/minesweeper` teaches eight patterns with preset boards, then generates random
+puzzles for them. A puzzle is a frozen position: marking a cell never reveals a
+number, and the player marks only the cells that can be proved.
+
+The engine is in `src/lib/minesweeper/`: `types.ts` (shared vocabulary),
+`solver.ts` (exhaustive search), `steps.ts` (the taught rules, with an
+explanation for each step), `generator.ts` and `lessons.ts`. The UI is in
+`src/components/minesweeper/`, and `attempt.ts` holds the marking and hint logic
+that lessons and practice share.
+
+### Key invariants
+
+- **`solve` is the truth and `steps` is the teaching.** The rules in `steps.ts`
+  prove their own conclusions and never call `solve`. The generator accepts a
+  board only when both agree on every cell, so hints never run dry.
+- **A puzzle needs its pattern.** Except for the two counting patterns, a board
+  that counting alone can finish is rejected.
+- **No deduction uses the total mine count**, because the page never gives it.
+- **Boards are at most 7 columns wide**, so that cells stay large enough to tap
+  on a 320px screen.
 
 ---
 
