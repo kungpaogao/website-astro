@@ -26,17 +26,17 @@ function lessonTitle(id: PatternId): string {
 
 const PracticePanel: Component<{
   sectionRef: (el: HTMLElement) => void;
+  headingRef: (el: HTMLHeadingElement) => void;
   choice: PracticeChoice;
   onChoice: (choice: PracticeChoice) => void;
   tool: Mark;
   onTool: (tool: Mark) => void;
   puzzle: Puzzle;
   attempt: Attempt;
-  solvedCount: number;
-  cleanCount: number;
   reasoning: Step[];
-  hoveredStep: number | undefined;
+  activeStep: number | undefined;
   onHoverStep: (index: number | undefined) => void;
+  onFocusStep: (index: number | undefined) => void;
   highlightedNumbers: ReadonlySet<Cell>;
   highlightedTargets: ReadonlySet<Cell>;
   onNewPuzzle: () => void;
@@ -50,7 +50,9 @@ const PracticePanel: Component<{
   >
     <h2
       id="practice-heading"
-      class="font-serif text-2xl leading-tight text-stone-900"
+      ref={props.headingRef}
+      tabIndex={-1}
+      class="font-serif text-2xl leading-tight text-stone-900 outline-none"
     >
       Practice
     </h2>
@@ -72,17 +74,6 @@ const PracticePanel: Component<{
     </label>
 
     <div class="flex flex-col gap-4 border border-stone-200 bg-white/80 p-3 sm:p-4">
-      <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <p class="text-sm font-medium text-stone-900 tabular-nums">
-          {props.attempt.foundCount()} of {props.attempt.totalCount()} found
-        </p>
-        <Show when={props.solvedCount > 0}>
-          <p class="text-xs text-stone-500 tabular-nums">
-            Solved {props.solvedCount}, {props.cleanCount} clean
-          </p>
-        </Show>
-      </div>
-
       <ToolSwitch
         value={props.tool}
         onChange={props.onTool}
@@ -104,7 +95,11 @@ const PracticePanel: Component<{
       />
 
       <FeedbackBar
-        message={props.attempt.message()}
+        class="tabular-nums"
+        message={
+          props.attempt.message() ||
+          `${props.attempt.foundCount()} of ${props.attempt.totalCount()} found`
+        }
         tone={props.attempt.messageTone()}
       />
 
@@ -141,7 +136,8 @@ const PracticePanel: Component<{
               Reasoning
             </p>
             <ol
-              class="flex list-decimal flex-col gap-1 pl-5 text-sm text-stone-700"
+              class="flex list-none flex-col gap-1 text-sm text-stone-700"
+              role="list"
               onMouseLeave={() => props.onHoverStep(undefined)}
             >
               <For each={props.reasoning}>
@@ -149,15 +145,22 @@ const PracticePanel: Component<{
                   <li
                     tabIndex={0}
                     onMouseEnter={() => props.onHoverStep(index())}
-                    onFocus={() => props.onHoverStep(index())}
-                    onBlur={() => props.onHoverStep(undefined)}
+                    onFocus={() => props.onFocusStep(index())}
+                    onBlur={() => props.onFocusStep(undefined)}
+                    onClick={(event) => {
+                      // Safari does not focus a tabIndex element on click.
+                      event.currentTarget.focus({ preventScroll: true });
+                    }}
                     class={clsx(
-                      "cursor-default px-2 py-1.5 leading-snug transition-colors motion-reduce:transition-none",
-                      "hover:bg-stone-100 focus-visible:bg-stone-100 focus-visible:outline-2 focus-visible:outline-stone-900",
-                      props.hoveredStep === index() && "bg-stone-100",
+                      "flex cursor-default gap-2 px-2 py-1.5 leading-snug",
+                      "focus-visible:outline-2 focus-visible:outline-stone-900",
+                      props.activeStep === index() && "bg-stone-200",
                     )}
                   >
-                    {step.text}
+                    <span class="shrink-0 tabular-nums" aria-hidden="true">
+                      {index() + 1}.
+                    </span>
+                    <span class="min-w-0">{step.text}</span>
                   </li>
                 )}
               </For>

@@ -71,6 +71,7 @@ export const ToolSwitch: Component<{
 export const FeedbackBar: Component<{
   message: string;
   tone: MessageTone;
+  class?: string;
 }> = (props) => (
   <p
     aria-live="polite"
@@ -80,6 +81,7 @@ export const FeedbackBar: Component<{
       props.tone === "hint" && "text-stone-800",
       props.tone === "done" && "font-medium text-green-800",
       props.tone === "neutral" && "text-stone-600",
+      props.class,
     )}
   >
     {props.message}

@@ -24,8 +24,6 @@ export interface Attempt {
   solution: Accessor<Solution>;
   marks: Accessor<Marks>;
   solved: Accessor<boolean>;
-  mistakes: Accessor<number>;
-  hintsUsed: Accessor<number>;
   hintStage: Accessor<HintStage>;
   highlightedNumbers: Accessor<ReadonlySet<Cell>>;
   highlightedTargets: Accessor<ReadonlySet<Cell>>;
@@ -77,8 +75,6 @@ export function createAttempt(
   const [position, setPosition] = createSignal<Position>(initialPosition);
   const [solution, setSolution] = createSignal<Solution>(initialSolution);
   const [marks, setMarks] = createSignal<Marks>(new Map());
-  const [mistakes, setMistakes] = createSignal(0);
-  const [hintsUsed, setHintsUsed] = createSignal(0);
   const [hintStage, setHintStage] = createSignal<HintStage>(0);
   const [activeStep, setActiveStep] = createSignal<Step | undefined>(undefined);
   const [wrongCell, setWrongCell] = createSignal<Cell | undefined>(undefined);
@@ -130,7 +126,6 @@ export function createAttempt(
     setActiveStep(undefined);
   };
 
-  /** Mistakes and hints stay on the record: this is still the same board. */
   const reset = () => {
     clearWrongFlash();
     clearHint();
@@ -144,8 +139,6 @@ export function createAttempt(
     batch(() => {
       setPosition(nextPosition);
       setSolution(nextSolution);
-      setMistakes(0);
-      setHintsUsed(0);
       reset();
     });
   };
@@ -160,7 +153,6 @@ export function createAttempt(
 
     const truth = sets();
     if (truth.unknown.has(cell)) {
-      setMistakes((count) => count + 1);
       flashWrong(cell);
       setMessage(
         "That cell cannot be known. Both a mine and a clear cell fit the numbers.",
@@ -172,7 +164,6 @@ export function createAttempt(
     const isMine = truth.mines.has(cell);
     const isSafe = truth.safe.has(cell);
     if ((kind === "mine" && isSafe) || (kind === "safe" && isMine)) {
-      setMistakes((count) => count + 1);
       flashWrong(cell);
       setMessage(
         kind === "mine"
@@ -191,14 +182,14 @@ export function createAttempt(
     return true;
   };
 
-  const finishMarks = (next: Marks, incompleteMessage = "") => {
+  const finishMarks = (next: Marks) => {
     clearWrongFlash();
     setMarks(next);
     if (isSolved(solution(), next)) {
       setMessage(solvedMessage(solution()));
       setMessageTone("done");
     } else {
-      setMessage(incompleteMessage);
+      setMessage("");
       setMessageTone("neutral");
     }
   };
@@ -242,7 +233,6 @@ export function createAttempt(
       }
       setActiveStep(step);
       setHintStage(1);
-      setHintsUsed((count) => count + 1);
       setMessage("Look at the highlighted numbers.");
       setMessageTone("hint");
       return;
@@ -274,7 +264,7 @@ export function createAttempt(
       }
     }
     clearHint();
-    finishMarks(next, "Hint applied.");
+    finishMarks(next);
   };
 
   return {
@@ -282,8 +272,6 @@ export function createAttempt(
     solution,
     marks,
     solved,
-    mistakes,
-    hintsUsed,
     hintStage,
     highlightedNumbers,
     highlightedTargets,

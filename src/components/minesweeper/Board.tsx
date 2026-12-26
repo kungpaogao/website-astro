@@ -318,7 +318,7 @@ const Board: Component<BoardProps> = (props) => {
                           handleKeyDown(event, row, col, cell())
                         }
                         class={clsx(
-                          "relative flex aspect-square w-full items-center justify-center text-base font-semibold tabular-nums transition-colors duration-150 motion-reduce:transition-none",
+                          "relative flex aspect-square w-full items-center justify-center text-base font-semibold tabular-nums",
                           "focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-stone-900",
                           staticBg(),
                           canChord() ? "cursor-pointer" : "cursor-default",
@@ -369,7 +369,7 @@ const Board: Component<BoardProps> = (props) => {
                           handleKeyDown(event, row, col, cell())
                         }
                         class={clsx(
-                          "relative flex h-full w-full items-center justify-center transition-colors duration-150 motion-reduce:transition-none",
+                          "relative flex h-full w-full items-center justify-center",
                           "focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-stone-900",
                           coveredBg(),
                           !mark() &&

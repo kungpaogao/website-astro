@@ -1,6 +1,5 @@
 import {
   batch,
-  createEffect,
   createMemo,
   createSignal,
   onCleanup,
@@ -10,6 +9,10 @@ import {
 } from "solid-js";
 import { generatePuzzle } from "../../lib/minesweeper/generator";
 import { LESSONS } from "../../lib/minesweeper/lessons";
+import {
+  decodePuzzleId,
+  encodePuzzleId,
+} from "../../lib/minesweeper/puzzle-id";
 import { solve } from "../../lib/minesweeper/solver";
 import { explain } from "../../lib/minesweeper/steps";
 import {
@@ -61,6 +64,23 @@ function makePuzzle(
   };
 }
 
+function puzzleFromSearch(): {
+  puzzle: Puzzle;
+  mixedPattern: PatternId | undefined;
+} {
+  if (typeof window !== "undefined") {
+    const raw = new URLSearchParams(window.location.search).get("p");
+    const decoded = raw ? decodePuzzleId(raw) : undefined;
+    if (decoded) {
+      return {
+        puzzle: generatePuzzle(decoded.pattern, decoded.seed),
+        mixedPattern: decoded.pattern,
+      };
+    }
+  }
+  return makePuzzle("mixed", undefined);
+}
+
 function lessonById(id: string | undefined) {
   if (!id) return undefined;
   return LESSONS.find((lesson) => lesson.id === id);
@@ -74,6 +94,17 @@ function patternIdFromHash(hash: string): PatternId | undefined {
 
 function prefersReducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function urlWithPuzzle(puzzle: Puzzle, hash: string): string {
+  const url = new URL(window.location.href);
+  url.searchParams.set("p", encodePuzzleId(puzzle.pattern, puzzle.seed));
+  url.hash = hash;
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
+function currentUrl(): string {
+  return `${window.location.pathname}${window.location.search}${window.location.hash}`;
 }
 
 const MinesweeperTrainer: Component = () => {
@@ -103,7 +134,7 @@ const MinesweeperTrainer: Component = () => {
   const [practiceTool, setPracticeTool] = createSignal<Mark>("safe");
   let lastMixedPattern: PatternId | undefined;
 
-  const initialPractice = makePuzzle("mixed", lastMixedPattern);
+  const initialPractice = puzzleFromSearch();
   lastMixedPattern = initialPractice.mixedPattern;
 
   const [puzzle, setPuzzle] = createSignal<Puzzle>(initialPractice.puzzle);
@@ -112,31 +143,20 @@ const MinesweeperTrainer: Component = () => {
     initialPractice.puzzle.solution,
   );
 
-  const [solvedCount, setSolvedCount] = createSignal(0);
-  const [cleanCount, setCleanCount] = createSignal(0);
   const [hoveredStep, setHoveredStep] = createSignal<number | undefined>(
     undefined,
   );
+  const [focusedStep, setFocusedStep] = createSignal<number | undefined>(
+    undefined,
+  );
+  const activeStep = createMemo(() => hoveredStep() ?? focusedStep());
 
-  let countedCurrentPuzzle = false;
   let practiceSection: HTMLElement | undefined;
+  let practiceHeading: HTMLHeadingElement | undefined;
   let patternsSection: HTMLElement | undefined;
   let lessonHeading: HTMLHeadingElement | undefined;
   let lastCardId: PatternId | undefined = startId;
   const cardEls = new Map<PatternId, HTMLAnchorElement>();
-
-  createEffect(() => {
-    if (practiceAttempt.solved() && !countedCurrentPuzzle) {
-      countedCurrentPuzzle = true;
-      setSolvedCount((count) => count + 1);
-      if (
-        practiceAttempt.mistakes() === 0 &&
-        practiceAttempt.hintsUsed() === 0
-      ) {
-        setCleanCount((count) => count + 1);
-      }
-    }
-  });
 
   const reasoning = createMemo<Step[]>(() => {
     if (!practiceAttempt.solved()) return [];
@@ -144,7 +164,7 @@ const MinesweeperTrainer: Component = () => {
   });
 
   const practiceHighlightedNumbers = createMemo<ReadonlySet<Cell>>(() => {
-    const index = hoveredStep();
+    const index = activeStep();
     if (index !== undefined && practiceAttempt.solved()) {
       const step = reasoning()[index];
       if (step) return new Set(step.numbers);
@@ -153,7 +173,7 @@ const MinesweeperTrainer: Component = () => {
   });
 
   const practiceHighlightedTargets = createMemo<ReadonlySet<Cell>>(() => {
-    const index = hoveredStep();
+    const index = activeStep();
     if (index !== undefined && practiceAttempt.solved()) {
       const step = reasoning()[index];
       if (step) return new Set([...step.mines, ...step.safe]);
@@ -161,26 +181,40 @@ const MinesweeperTrainer: Component = () => {
     return practiceAttempt.highlightedTargets();
   });
 
-  const startNewPuzzle = (choice: PracticeChoice = practiceChoice()) => {
+  const clearStepHighlight = () => {
+    setHoveredStep(undefined);
+    setFocusedStep(undefined);
+  };
+
+  /** Callers must update the address bar afterwards. */
+  const loadNewPuzzle = (choice: PracticeChoice) => {
     const next = makePuzzle(choice, lastMixedPattern);
     lastMixedPattern = next.mixedPattern;
-    countedCurrentPuzzle = false;
     batch(() => {
-      setHoveredStep(undefined);
+      setPracticeChoice(choice);
+      clearStepHighlight();
       setPuzzle(next.puzzle);
       practiceAttempt.load(next.puzzle.position, next.puzzle.solution);
     });
   };
 
-  const selectPracticeChoice = (choice: PracticeChoice) => {
-    setPracticeChoice(choice);
-    startNewPuzzle(choice);
+  /** The board on screen is the source of truth; the address bar mirrors it. */
+  const syncUrl = () => {
+    const next = urlWithPuzzle(puzzle(), window.location.hash);
+    if (next !== currentUrl()) {
+      history.replaceState(null, "", next);
+    }
+  };
+
+  const startNewPuzzle = (choice: PracticeChoice) => {
+    loadNewPuzzle(choice);
+    syncUrl();
   };
 
   const scrollIfNeeded = (section: HTMLElement | undefined) => {
     if (!section) return;
     const top = section.getBoundingClientRect().top;
-    if (top >= 0 && top < window.innerHeight) return;
+    if (top >= 0 && top < window.innerHeight / 2) return;
     section.scrollIntoView({
       behavior: prefersReducedMotion() ? "auto" : "smooth",
       block: "start",
@@ -199,7 +233,7 @@ const MinesweeperTrainer: Component = () => {
     scrollIfNeeded(patternsSection);
   };
 
-  const showLesson = (id: PatternId, focus: boolean) => {
+  const showLesson = (id: PatternId) => {
     const lesson = lessonById(id);
     if (!lesson) return;
     lastCardId = lesson.id;
@@ -207,7 +241,7 @@ const MinesweeperTrainer: Component = () => {
       setOpenId(lesson.id);
       learnAttempt.load(lesson.position, solveLessonPosition(lesson.position));
     });
-    if (focus) queueMicrotask(focusLesson);
+    queueMicrotask(focusLesson);
   };
 
   const showGallery = (focus: boolean) => {
@@ -215,30 +249,51 @@ const MinesweeperTrainer: Component = () => {
     if (focus) queueMicrotask(focusGalleryCard);
   };
 
-  const applyHash = (hash: string, focus: boolean) => {
-    const id = patternIdFromHash(hash);
-    if (id) showLesson(id, focus);
-    else showGallery(focus);
-  };
-
   onMount(() => {
-    const onHashChange = () => applyHash(window.location.hash, true);
-    window.addEventListener("hashchange", onHashChange);
-    onCleanup(() => window.removeEventListener("hashchange", onHashChange));
+    syncUrl();
+    if (startId) {
+      requestAnimationFrame(() => {
+        patternsSection?.scrollIntoView({ behavior: "auto", block: "start" });
+      });
+    }
+    // Both events, because replacing the URL during popstate makes Chrome skip
+    // the hashchange that would follow.
+    const onNavigate = () => {
+      const id = patternIdFromHash(window.location.hash);
+      if (id !== openId()) {
+        if (id) showLesson(id);
+        else showGallery(true);
+      }
+      syncUrl();
+    };
+    window.addEventListener("hashchange", onNavigate);
+    window.addEventListener("popstate", onNavigate);
+    onCleanup(() => {
+      window.removeEventListener("hashchange", onNavigate);
+      window.removeEventListener("popstate", onNavigate);
+    });
   });
 
   /** Drops the hash without the jump to the top that `#` would cause. */
   const goToGallery = (event: MouseEvent) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey) return;
     event.preventDefault();
-    history.pushState(null, "", window.location.pathname);
+    history.pushState(
+      null,
+      "",
+      `${window.location.pathname}${window.location.search}`,
+    );
     showGallery(true);
   };
 
   const practiceThisPattern = () => {
     const lesson = currentLesson();
     if (!lesson) return;
-    selectPracticeChoice(lesson.id);
+    loadNewPuzzle(lesson.id);
+    // A new entry, so that Back returns to the lesson.
+    history.pushState(null, "", urlWithPuzzle(puzzle(), ""));
+    showGallery(false);
+    practiceHeading?.focus({ preventScroll: true });
     practiceSection?.scrollIntoView({
       behavior: prefersReducedMotion() ? "auto" : "smooth",
       block: "start",
@@ -247,6 +302,32 @@ const MinesweeperTrainer: Component = () => {
 
   return (
     <div class="flex flex-col gap-8">
+      <PracticePanel
+        sectionRef={(el) => {
+          practiceSection = el;
+        }}
+        headingRef={(el) => {
+          practiceHeading = el;
+        }}
+        choice={practiceChoice()}
+        onChoice={startNewPuzzle}
+        tool={practiceTool()}
+        onTool={setPracticeTool}
+        puzzle={puzzle()}
+        attempt={practiceAttempt}
+        reasoning={reasoning()}
+        activeStep={activeStep()}
+        onHoverStep={setHoveredStep}
+        onFocusStep={setFocusedStep}
+        highlightedNumbers={practiceHighlightedNumbers()}
+        highlightedTargets={practiceHighlightedTargets()}
+        onNewPuzzle={() => startNewPuzzle(practiceChoice())}
+        onReset={() => {
+          clearStepHighlight();
+          practiceAttempt.reset();
+        }}
+      />
+
       <section
         ref={(el) => {
           patternsSection = el;
@@ -287,30 +368,6 @@ const MinesweeperTrainer: Component = () => {
           )}
         </Show>
       </section>
-
-      <PracticePanel
-        sectionRef={(el) => {
-          practiceSection = el;
-        }}
-        choice={practiceChoice()}
-        onChoice={selectPracticeChoice}
-        tool={practiceTool()}
-        onTool={setPracticeTool}
-        puzzle={puzzle()}
-        attempt={practiceAttempt}
-        solvedCount={solvedCount()}
-        cleanCount={cleanCount()}
-        reasoning={reasoning()}
-        hoveredStep={hoveredStep()}
-        onHoverStep={setHoveredStep}
-        highlightedNumbers={practiceHighlightedNumbers()}
-        highlightedTargets={practiceHighlightedTargets()}
-        onNewPuzzle={() => startNewPuzzle()}
-        onReset={() => {
-          setHoveredStep(undefined);
-          practiceAttempt.reset();
-        }}
-      />
     </div>
   );
 };

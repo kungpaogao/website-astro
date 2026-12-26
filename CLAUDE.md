@@ -523,14 +523,19 @@ number then means little.
 
 `/mines` teaches common patterns with preset boards, then generates random
 puzzles for them. The gallery links to each lesson by hash (`/mines#1-3-1`). A
-puzzle is a frozen position: marking a cell never reveals a number, and the
-player marks only the cells that can be proved.
+practice board is named in the query string as `?p=<id>`, encoded by
+`puzzle-id.ts`. The board on screen is the source of truth and the URL mirrors
+it. The id is versioned: bump the version when the generator or the order of
+`PATTERN_IDS` changes, because old links would otherwise open a different
+board. A puzzle is a frozen position: marking a cell never reveals a number,
+and the player marks only the cells that can be proved.
 
 The engine is in `src/lib/minesweeper/`: `types.ts` (shared vocabulary),
 `solver.ts` (exhaustive search), `steps.ts` (the taught rules, with an
 explanation for each step), `chord.ts` (clicking a number to clear around it),
-`generator.ts` and `lessons.ts`. The UI is in `src/components/minesweeper/`, and
-`attempt.ts` holds the marking and hint logic that lessons and practice share.
+`generator.ts`, `lessons.ts` and `puzzle-id.ts`. The UI is in
+`src/components/minesweeper/`, and `attempt.ts` holds the marking and hint
+logic that lessons and practice share.
 
 ### Key invariants
 
