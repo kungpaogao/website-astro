@@ -36,7 +36,10 @@ const PracticePanel: Component<{
   reasoning: Step[];
   activeStep: number | undefined;
   onHoverStep: (index: number | undefined) => void;
-  onFocusStep: (index: number | undefined) => void;
+  onSelectStep: (index: number) => void;
+  reasoningRef: (el: HTMLOListElement) => void;
+  isInspectable: (cell: Cell) => boolean;
+  onInspect: (cell: Cell) => void;
   highlightedNumbers: ReadonlySet<Cell>;
   highlightedTargets: ReadonlySet<Cell>;
   onNewPuzzle: () => void;
@@ -90,6 +93,8 @@ const PracticePanel: Component<{
         solved={props.attempt.solved()}
         onMark={(cell, kind) => props.attempt.mark(cell, kind)}
         onChord={(cell) => props.attempt.chord(cell)}
+        isInspectable={props.isInspectable}
+        onInspect={props.onInspect}
         disabled={props.attempt.solved()}
         label="Practice board"
       />
@@ -136,6 +141,7 @@ const PracticePanel: Component<{
               Reasoning
             </p>
             <ol
+              ref={props.reasoningRef}
               class="flex list-none flex-col gap-1 text-sm text-stone-700"
               role="list"
               onMouseLeave={() => props.onHoverStep(undefined)}
@@ -145,14 +151,13 @@ const PracticePanel: Component<{
                   <li
                     tabIndex={0}
                     onMouseEnter={() => props.onHoverStep(index())}
-                    onFocus={() => props.onFocusStep(index())}
-                    onBlur={() => props.onFocusStep(undefined)}
-                    onClick={(event) => {
-                      // Safari does not focus a tabIndex element on click.
-                      event.currentTarget.focus({ preventScroll: true });
-                    }}
+                    aria-current={
+                      props.activeStep === index() ? "true" : undefined
+                    }
+                    onFocus={() => props.onSelectStep(index())}
+                    onClick={() => props.onSelectStep(index())}
                     class={clsx(
-                      "flex cursor-default gap-2 px-2 py-1.5 leading-snug",
+                      "flex cursor-default scroll-mt-20 scroll-mb-4 gap-2 px-2 py-1.5 leading-snug",
                       "focus-visible:outline-2 focus-visible:outline-stone-900",
                       props.activeStep === index() && "bg-stone-200",
                     )}

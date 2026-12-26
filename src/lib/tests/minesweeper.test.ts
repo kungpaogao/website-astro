@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { generatePuzzle } from "../minesweeper/generator";
 import { LESSONS } from "../minesweeper/lessons";
 import { neighbors, solve } from "../minesweeper/solver";
-import { explain, nextStep } from "../minesweeper/steps";
+import { explain, nextStep, stepsForCell } from "../minesweeper/steps";
 import type {
   Cell,
   CellState,
@@ -513,6 +513,35 @@ describe("steps soundness and invariants", () => {
     expect(hits["1-3-1"]).toBeGreaterThanOrEqual(20);
     expect(hits["2-2-2"]).toBeGreaterThanOrEqual(20);
   }, 20_000);
+});
+
+describe("stepsForCell", () => {
+  it("finds the one step that proves each cell, and none for the rest", () => {
+    for (const pattern of PATTERN_IDS) {
+      for (let seed = 0; seed < 20; seed++) {
+        const { position, solution } = generatePuzzle(pattern, seed);
+        const steps = explain(position);
+        for (const cell of [...solution.mines, ...solution.safe]) {
+          const found = stepsForCell(position, steps, cell);
+          expect(found).toHaveLength(1);
+          const step = steps[found[0]];
+          expect([...step.mines, ...step.safe]).toContain(cell);
+        }
+        for (const cell of solution.unknown) {
+          expect(stepsForCell(position, steps, cell)).toEqual([]);
+        }
+      }
+    }
+  });
+
+  it("finds the steps that read a number, or a number beside a flag", () => {
+    const position = parseBoard([". 1 F", "0 0 0"]);
+    const steps = explain(position);
+    expect(steps).toHaveLength(1);
+    expect(stepsForCell(position, steps, 1)).toEqual([0]);
+    expect(stepsForCell(position, steps, 2)).toEqual([0]);
+    expect(stepsForCell(position, steps, 4)).toEqual([]);
+  });
 });
 
 describe("line patterns in all four directions and lookalikes", () => {

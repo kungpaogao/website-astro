@@ -14,7 +14,7 @@ import {
   encodePuzzleId,
 } from "../../lib/minesweeper/puzzle-id";
 import { solve } from "../../lib/minesweeper/solver";
-import { explain } from "../../lib/minesweeper/steps";
+import { explain, stepsForCell } from "../../lib/minesweeper/steps";
 import {
   type Cell,
   type Mark,
@@ -146,13 +146,14 @@ const MinesweeperTrainer: Component = () => {
   const [hoveredStep, setHoveredStep] = createSignal<number | undefined>(
     undefined,
   );
-  const [focusedStep, setFocusedStep] = createSignal<number | undefined>(
+  const [selectedStep, setSelectedStep] = createSignal<number | undefined>(
     undefined,
   );
-  const activeStep = createMemo(() => hoveredStep() ?? focusedStep());
+  const activeStep = createMemo(() => hoveredStep() ?? selectedStep());
 
   let practiceSection: HTMLElement | undefined;
   let practiceHeading: HTMLHeadingElement | undefined;
+  let reasoningList: HTMLOListElement | undefined;
   let patternsSection: HTMLElement | undefined;
   let lessonHeading: HTMLHeadingElement | undefined;
   let lastCardId: PatternId | undefined = startId;
@@ -183,7 +184,26 @@ const MinesweeperTrainer: Component = () => {
 
   const clearStepHighlight = () => {
     setHoveredStep(undefined);
-    setFocusedStep(undefined);
+    setSelectedStep(undefined);
+  };
+
+  const stepsAt = (cell: Cell) =>
+    stepsForCell(puzzle().position, reasoning(), cell);
+
+  /** Clicking a number again moves to the next step that reads it. */
+  const inspectCell = (cell: Cell) => {
+    const steps = stepsAt(cell);
+    const current = steps.indexOf(selectedStep() ?? -1);
+    const next = steps[(current + 1) % steps.length];
+    batch(() => {
+      setHoveredStep(undefined);
+      setSelectedStep(next);
+    });
+    if (next === undefined) return;
+    reasoningList?.children[next]?.scrollIntoView({
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+      block: "nearest",
+    });
   };
 
   /** Callers must update the address bar afterwards. */
@@ -318,7 +338,12 @@ const MinesweeperTrainer: Component = () => {
         reasoning={reasoning()}
         activeStep={activeStep()}
         onHoverStep={setHoveredStep}
-        onFocusStep={setFocusedStep}
+        onSelectStep={setSelectedStep}
+        reasoningRef={(el) => {
+          reasoningList = el;
+        }}
+        isInspectable={(cell) => stepsAt(cell).length > 0}
+        onInspect={inspectCell}
         highlightedNumbers={practiceHighlightedNumbers()}
         highlightedTargets={practiceHighlightedTargets()}
         onNewPuzzle={() => startNewPuzzle(practiceChoice())}

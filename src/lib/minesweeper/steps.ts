@@ -713,6 +713,28 @@ export function nextStep(position: Position, marks: Marks): Step | undefined {
   );
 }
 
+/**
+ * Which of `steps` a cell belongs to, as indices: the step that proves a covered
+ * cell, the steps that read a number, or those that read a number beside a given
+ * flag. Empty for blank cells and for cells that cannot be known.
+ */
+export function stepsForCell(
+  position: Position,
+  steps: readonly Step[],
+  cell: Cell,
+): number[] {
+  const state = position.cells[cell];
+  const beside = state === "flag" ? neighbors(position, cell) : [];
+  const matches = (step: Step) => {
+    if (state === "covered") {
+      return step.mines.includes(cell) || step.safe.includes(cell);
+    }
+    if (state === "flag") return step.numbers.some((n) => beside.includes(n));
+    return step.numbers.includes(cell);
+  };
+  return steps.flatMap((step, index) => (matches(step) ? [index] : []));
+}
+
 /** Every deduction in order, starting from no marks. */
 export function explain(position: Position): Step[] {
   const marks = new Map<Cell, Mark>();

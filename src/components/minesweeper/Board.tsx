@@ -20,6 +20,9 @@ export interface BoardProps {
   solved?: boolean;
   onMark: (cell: Cell, kind: Mark) => void;
   onChord: (cell: Cell) => void;
+  /** On a solved board, cells that answer a click by showing their reasoning. */
+  isInspectable?: (cell: Cell) => boolean;
+  onInspect?: (cell: Cell) => void;
   disabled?: boolean;
   label: string;
 }
@@ -139,6 +142,14 @@ const Board: Component<BoardProps> = (props) => {
     return new Set(chord(props.position, props.marks, held)?.unmarked);
   });
 
+  const canInspect = (cell: Cell) =>
+    props.solved === true && (props.isInspectable?.(cell) ?? false);
+
+  /** Also for cells that explain nothing, so that they clear the highlight. */
+  const inspect = (cell: Cell) => {
+    if (props.solved) props.onInspect?.(cell);
+  };
+
   const focusCell = (cell: Cell) => {
     setActiveCell(cell);
     // Looked up by index, because a cell's element is reused for another index
@@ -185,6 +196,14 @@ const Board: Component<BoardProps> = (props) => {
     if (moved) {
       event.preventDefault();
       focusCell(nextRow * props.position.width + nextCol);
+      return;
+    }
+
+    if (props.solved) {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        inspect(cell);
+      }
       return;
     }
 
@@ -306,6 +325,7 @@ const Board: Component<BoardProps> = (props) => {
                         onClick={() => {
                           setActiveCell(cell());
                           if (!props.disabled) props.onChord(cell());
+                          else inspect(cell());
                         }}
                         onPointerDown={(event) => {
                           if (event.button !== 0 || !canChord()) return;
@@ -321,7 +341,9 @@ const Board: Component<BoardProps> = (props) => {
                           "relative flex aspect-square w-full items-center justify-center text-base font-semibold tabular-nums",
                           "focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-stone-900",
                           staticBg(),
-                          canChord() ? "cursor-pointer" : "cursor-default",
+                          canChord() || canInspect(cell())
+                            ? "cursor-pointer"
+                            : "cursor-default",
                           cellRingClasses(),
                         )}
                       >
@@ -349,13 +371,15 @@ const Board: Component<BoardProps> = (props) => {
                         data-cell={cell()}
                         type="button"
                         tabIndex={tabIndex()}
-                        aria-disabled={!isInteractive()}
+                        aria-disabled={!isInteractive() && !canInspect(cell())}
                         aria-label={cellAriaLabel(row, col, cell())}
                         onFocus={() => setActiveCell(cell())}
                         onClick={() => {
                           setActiveCell(cell());
                           if (isInteractive()) {
                             props.onMark(cell(), props.activeTool);
+                          } else {
+                            inspect(cell());
                           }
                         }}
                         onContextMenu={(event) => {
@@ -378,7 +402,10 @@ const Board: Component<BoardProps> = (props) => {
                             "shadow-[inset_1.5px_1.5px_0_rgba(255,255,255,0.85),inset_-1.5px_-1.5px_0_rgba(120,113,108,0.3)]",
                           isInteractive() &&
                             "cursor-pointer hover:bg-stone-100 active:bg-stone-200/80 active:shadow-none",
-                          !isInteractive() && "cursor-default",
+                          !isInteractive() &&
+                            (canInspect(cell())
+                              ? "cursor-pointer"
+                              : "cursor-default"),
                           isUnknowableFade() && "text-stone-400 opacity-55",
                           cellRingClasses(),
                         )}
