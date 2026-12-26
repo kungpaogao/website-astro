@@ -32,6 +32,25 @@ const DIRECTIONS: readonly {
   { dr: -1, dc: 0, nr: 0, nc: 1 },
 ];
 
+const ORTHO_DIRS: readonly { dr: number; dc: number }[] = [
+  { dr: -1, dc: 0 },
+  { dr: 1, dc: 0 },
+  { dr: 0, dc: -1 },
+  { dr: 0, dc: 1 },
+];
+
+const L_ORIENTATIONS: readonly {
+  dr1: number;
+  dc1: number;
+  dr2: number;
+  dc2: number;
+}[] = [
+  { dr1: -1, dc1: 0, dr2: 0, dc2: 1 },
+  { dr1: 0, dc1: 1, dr2: 1, dc2: 0 },
+  { dr1: 1, dc1: 0, dr2: 0, dc2: -1 },
+  { dr1: 0, dc1: -1, dr2: -1, dc2: 0 },
+];
+
 const NUMBER_WORDS: readonly string[] = [
   "zero",
   "one",
@@ -398,6 +417,190 @@ function verifyLinePattern(
   };
 }
 
+function findDiffPair(
+  position: Position,
+  info: (NumberInfo | undefined)[],
+  id: "1-3" | "1-4",
+): Step | undefined {
+  const targetB = id === "1-3" ? 3 : 4;
+  const diff = targetB - 1;
+  let reducedMatch: Step | undefined;
+
+  for (const a of info) {
+    if (!a || a.reduced !== 1 || a.unknowns.length === 0) continue;
+    for (const { dr, dc } of ORTHO_DIRS) {
+      const bc = cellAt(position, a.row + dr, a.col + dc);
+      if (bc === undefined) continue;
+      const b = info[bc];
+      if (!b || b.reduced !== targetB) continue;
+
+      let overlaps = false;
+      for (const u of a.unknowns) {
+        if (b.unknownSet.has(u)) {
+          overlaps = true;
+          break;
+        }
+      }
+      if (!overlaps) continue;
+
+      const onlyB = diffSets(b.unknowns, a.unknownSet);
+      if (onlyB.length !== diff) continue;
+      const onlyA = diffSets(a.unknowns, b.unknownSet);
+
+      const wasReduced = a.knownMines > 0 || b.knownMines > 0;
+      const safeClause =
+        onlyA.length === 0
+          ? "."
+          : onlyA.length === 1
+            ? ", and the cell only the 1 touches is clear."
+            : `, and the ${word(onlyA.length)} cells only the 1 touches are clear.`;
+      const body = `The ${targetB} needs ${word(diff)} more mines than the neighboring 1, and it touches only ${word(diff)} extra cells. Those cells must be mines${safeClause}`;
+      const step: Step = {
+        pattern: wasReduced ? "reduce" : id,
+        numbers: [a.cell, b.cell],
+        mines: onlyB,
+        safe: onlyA,
+        text: wasReduced ? `${reducePrefix([a, b], id)}${body}` : body,
+      };
+      if (!wasReduced) return step;
+      if (!reducedMatch) reducedMatch = step;
+    }
+  }
+
+  return reducedMatch;
+}
+
+function shareDisjointWithMiddle(
+  m: NumberInfo,
+  a: NumberInfo,
+  b: NumberInfo,
+): { mA: Cell[]; mB: Cell[]; rest: Cell[] } | undefined {
+  const mA: Cell[] = [];
+  const mB: Cell[] = [];
+  const rest: Cell[] = [];
+  for (const u of m.unknowns) {
+    const inA = a.unknownSet.has(u);
+    const inB = b.unknownSet.has(u);
+    if (inA && inB) return undefined;
+    if (inA) mA.push(u);
+    else if (inB) mB.push(u);
+    else rest.push(u);
+  }
+  if (mA.length === 0 || mB.length === 0) return undefined;
+  return { mA, mB, rest };
+}
+
+function find131Corner(
+  position: Position,
+  info: (NumberInfo | undefined)[],
+): Step | undefined {
+  let reducedMatch: Step | undefined;
+
+  for (const m of info) {
+    if (!m || m.reduced !== 3) continue;
+    for (const { dr1, dc1, dr2, dc2 } of L_ORIENTATIONS) {
+      const ac = cellAt(position, m.row + dr1, m.col + dc1);
+      const bc = cellAt(position, m.row + dr2, m.col + dc2);
+      if (ac === undefined || bc === undefined) continue;
+      const a = info[ac];
+      const b = info[bc];
+      if (!a || a.reduced !== 1 || !b || b.reduced !== 1) continue;
+
+      const split = shareDisjointWithMiddle(m, a, b);
+      if (!split || split.rest.length !== 1) continue;
+
+      const aOnly = diffSets(a.unknowns, m.unknownSet);
+      const bOnly = diffSets(b.unknowns, m.unknownSet);
+      const safe = sortedUnique([...aOnly, ...bOnly]);
+      const mines = split.rest;
+      const cornerCell = cellAt(position, m.row - dr1 - dr2, m.col - dc1 - dc2);
+      const isCorner = mines[0] === cornerCell;
+      const mineDesc = isCorner
+        ? "the corner cell"
+        : "the cell only the 3 touches";
+      const sharedDesc =
+        split.mA.length === 1 && split.mB.length === 1
+          ? "in the cell it shares with the 3"
+          : split.mA.length > 1 && split.mB.length > 1
+            ? "in the cells it shares with the 3"
+            : "next to the 3";
+      const fillClause =
+        safe.length === 0
+          ? ""
+          : aOnly.length > 0 && bOnly.length > 0
+            ? " That fills both 1s, so the other cells they touch are clear."
+            : safe.length === 1
+              ? " That fills both 1s, so the other cell one of them touches is clear."
+              : ` That fills both 1s, so the ${word(safe.length)} other cells one of them touches are clear.`;
+      const wasReduced =
+        a.knownMines > 0 || m.knownMines > 0 || b.knownMines > 0;
+      const body = `Each 1 allows only one mine ${sharedDesc}. The 3 needs a third, so ${mineDesc} is a mine.${fillClause}`;
+      const step: Step = {
+        pattern: wasReduced ? "reduce" : "1-3-1",
+        numbers: [a.cell, m.cell, b.cell],
+        mines,
+        safe,
+        text: wasReduced ? `${reducePrefix([a, m, b], "1-3-1")}${body}` : body,
+      };
+      if (!wasReduced) return step;
+      if (!reducedMatch) reducedMatch = step;
+    }
+  }
+
+  return reducedMatch;
+}
+
+function find222Corner(
+  position: Position,
+  info: (NumberInfo | undefined)[],
+): Step | undefined {
+  let reducedMatch: Step | undefined;
+
+  for (const m of info) {
+    if (!m || m.reduced !== 2) continue;
+    for (const { dr1, dc1, dr2, dc2 } of L_ORIENTATIONS) {
+      const ac = cellAt(position, m.row + dr1, m.col + dc1);
+      const bc = cellAt(position, m.row + dr2, m.col + dc2);
+      if (ac === undefined || bc === undefined) continue;
+      const a = info[ac];
+      const b = info[bc];
+      if (!a || a.reduced !== 2 || !b || b.reduced !== 2) continue;
+
+      const split = shareDisjointWithMiddle(m, a, b);
+      if (!split || split.rest.length === 0) continue;
+
+      const aOnly = diffSets(a.unknowns, m.unknownSet);
+      const bOnly = diffSets(b.unknowns, m.unknownSet);
+      if (aOnly.length !== 1 || bOnly.length !== 1) continue;
+
+      const mines = sortedUnique([...aOnly, ...bOnly]);
+      const safe = split.rest;
+      const cornerCell = cellAt(position, m.row - dr1 - dr2, m.col - dc1 - dc2);
+      const isCorner = safe.length === 1 && safe[0] === cornerCell;
+      const restDesc =
+        safe.length === 1
+          ? isCorner
+            ? "the corner cell is clear"
+            : "the cell only the middle 2 touches is clear"
+          : `the ${word(safe.length)} cells only the middle 2 touches are clear`;
+      const wasReduced =
+        a.knownMines > 0 || m.knownMines > 0 || b.knownMines > 0;
+      const body = `Each outer 2 touches only one cell that the middle 2 does not, so each shares at least one mine with it. That fills the middle 2, so ${restDesc}, and those two outer cells are mines.`;
+      const step: Step = {
+        pattern: wasReduced ? "reduce" : "2-2-2",
+        numbers: [a.cell, m.cell, b.cell],
+        mines,
+        safe,
+        text: wasReduced ? `${reducePrefix([a, m, b], "2-2-2")}${body}` : body,
+      };
+      if (!wasReduced) return step;
+      if (!reducedMatch) reducedMatch = step;
+    }
+  }
+
+  return reducedMatch;
+}
+
 function compareText(
   a: NumberInfo,
   b: NumberInfo,
@@ -502,6 +705,10 @@ export function nextStep(position: Position, marks: Marks): Step | undefined {
     linePatternStep(position, info, "1-2-1") ??
     linePatternStep(position, info, "1-2") ??
     linePatternStep(position, info, "1-1") ??
+    findDiffPair(position, info, "1-3") ??
+    findDiffPair(position, info, "1-4") ??
+    find131Corner(position, info) ??
+    find222Corner(position, info) ??
     findCompare(info)
   );
 }

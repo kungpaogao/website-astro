@@ -28,48 +28,43 @@ export const ToolSwitch: Component<{
   onChange: (value: Mark) => void;
   label: string;
 }> = (props) => (
-  <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-    <div
-      role="group"
-      aria-label={props.label}
-      class="inline-flex border border-stone-300 bg-white"
+  <div
+    role="group"
+    aria-label={props.label}
+    class="inline-flex self-start border border-stone-300 bg-white"
+  >
+    <button
+      type="button"
+      aria-pressed={props.value === "safe"}
+      onClick={() => props.onChange("safe")}
+      class={clsx(
+        "inline-flex min-h-10 cursor-pointer items-center gap-1.5 px-3 text-sm font-medium transition-colors motion-reduce:transition-none",
+        "focus-visible:relative focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900",
+        props.value === "safe"
+          ? "bg-stone-900 text-white"
+          : "bg-white text-stone-700 hover:bg-stone-50",
+      )}
     >
-      <button
-        type="button"
-        aria-pressed={props.value === "safe"}
-        onClick={() => props.onChange("safe")}
-        class={clsx(
-          "inline-flex min-h-10 cursor-pointer items-center gap-1.5 px-3 text-sm font-medium transition-colors motion-reduce:transition-none",
-          "focus-visible:relative focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900",
-          props.value === "safe"
-            ? "bg-stone-900 text-white"
-            : "bg-white text-stone-700 hover:bg-stone-50",
-        )}
-      >
-        <ClearCheckIcon
-          class={props.value === "safe" ? "text-white" : "text-green-800"}
-        />
-        Clear
-      </button>
-      <button
-        type="button"
-        aria-pressed={props.value === "mine"}
-        onClick={() => props.onChange("mine")}
-        class={clsx(
-          "inline-flex min-h-10 cursor-pointer items-center gap-1.5 border-l border-stone-300 px-3 text-sm font-medium transition-colors motion-reduce:transition-none",
-          "focus-visible:relative focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900",
-          props.value === "mine"
-            ? "bg-stone-900 text-white"
-            : "bg-white text-stone-700 hover:bg-stone-50",
-        )}
-      >
-        <PlayerFlagIcon inverted={props.value === "mine"} />
-        Mine
-      </button>
-    </div>
-    <p class="hidden text-xs text-stone-500 [@media(hover:hover)_and_(pointer:fine)]:inline">
-      Right click marks a mine.
-    </p>
+      <ClearCheckIcon
+        class={props.value === "safe" ? "text-white" : "text-green-800"}
+      />
+      Clear
+    </button>
+    <button
+      type="button"
+      aria-pressed={props.value === "mine"}
+      onClick={() => props.onChange("mine")}
+      class={clsx(
+        "inline-flex min-h-10 cursor-pointer items-center gap-1.5 border-l border-stone-300 px-3 text-sm font-medium transition-colors motion-reduce:transition-none",
+        "focus-visible:relative focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900",
+        props.value === "mine"
+          ? "bg-stone-900 text-white"
+          : "bg-white text-stone-700 hover:bg-stone-50",
+      )}
+    >
+      <PlayerFlagIcon inverted={props.value === "mine"} />
+      Mine
+    </button>
   </div>
 );
 

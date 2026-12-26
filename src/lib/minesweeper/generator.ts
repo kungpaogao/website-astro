@@ -11,6 +11,9 @@ import type {
 } from "./types";
 import { PATTERN_IDS } from "./types";
 
+/** More covered cells than this that cannot be known only hide the pattern. */
+const MAX_UNKNOWN = 10;
+
 function mulberry32(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
@@ -76,6 +79,41 @@ function trimBlank(pos: Position): Position {
   let height = pos.height;
   while (height > 4 && blank(height - 1) && blank(height - 2)) height--;
   return { ...pos, height, cells: pos.cells.slice(0, height * pos.width) };
+}
+
+/**
+ * Drop outer rows and columns that no number touches. Nothing can be proved
+ * there, and the numbers that stay count the same mines.
+ */
+function trimUntouched(pos: Position): Position {
+  const reach = pos.cells.map((_, cell) =>
+    [cell, ...neighbors(pos, cell)].some(
+      (n) => typeof pos.cells[n] === "number",
+    ),
+  );
+  const rowReached = (row: number) =>
+    reach.slice(row * pos.width, (row + 1) * pos.width).some(Boolean);
+  const colReached = (col: number) =>
+    reach.some((value, cell) => value && cell % pos.width === col);
+
+  let top = 0;
+  let bottom = pos.height;
+  let left = 0;
+  let right = pos.width;
+  while (bottom - top > 4 && !rowReached(top)) top++;
+  while (bottom - top > 4 && !rowReached(bottom - 1)) bottom--;
+  while (right - left > 4 && !colReached(left)) left++;
+  while (right - left > 4 && !colReached(right - 1)) right--;
+
+  return {
+    width: right - left,
+    height: bottom - top,
+    cells: pos.cells.filter((_, cell) => {
+      const row = Math.floor(cell / pos.width);
+      const col = cell % pos.width;
+      return row >= top && row < bottom && col >= left && col < right;
+    }),
+  };
 }
 
 /** Apply one of the 8 dihedral symmetries (4 rotations, optional flip). */
@@ -157,6 +195,7 @@ function accepts(pattern: PatternId, position: Position): Solution | undefined {
 
   const provable = solution.mines.length + solution.safe.length;
   if (provable < 3 || provable > 14) return undefined;
+  if (solution.unknown.length > MAX_UNKNOWN) return undefined;
 
   const explained = new Map<Cell, Mark>();
   for (const step of steps) {
@@ -521,7 +560,7 @@ function makeCompareDraft(rng: () => number): Position {
   const height = randInt(rng, 5, 7);
   const { covered, flagged, mines } = makeDraftGrid(width, height);
 
-  const variant = randInt(rng, 0, 2);
+  const variant = randInt(rng, 0, 3);
   if (variant === 0) {
     // Corner L-front: top row covered + left col covered.
     // Diagonal open pair A=(1,1), B=(2,2) or A=(1,2), B=(2,1).
@@ -559,7 +598,7 @@ function makeCompareDraft(rng: () => number): Position {
       if (rng() < 0.45) mines[0 * width + c] = 1;
     }
     if (rng() < 0.5) mines[1 * width + gap] = 1;
-  } else {
+  } else if (variant === 2) {
     // General stepped/diagonal frontier with random mines.
     let d = randInt(rng, 1, 2);
     for (let c = 0; c < width; c++) {
@@ -569,6 +608,54 @@ function makeCompareDraft(rng: () => number): Position {
     for (let i = 0; i < width * height; i++) {
       if (covered[i] && rng() < 0.42) mines[i] = 1;
     }
+  } else {
+    // Protruding open cell or diagonal pair where one number's covered set
+    // overlaps the other's without matching the named line/corner patterns.
+    const idx = (r: number, c: number) => r * width + c;
+    const dummy: Position = { width, height, cells: [] };
+    covered.fill(1);
+    let aCell: Cell;
+    let bCell: Cell;
+    if (rng() < 0.5) {
+      const r = randInt(rng, 2, height - 1);
+      const c = randInt(rng, 1, width - 2);
+      for (let cc = 0; cc < width; cc++) covered[idx(r, cc)] = 0;
+      covered[idx(r - 1, c)] = 0;
+      if (r + 1 < height && rng() < 0.4) {
+        for (let cc = 0; cc < width; cc++) covered[idx(r + 1, cc)] = 0;
+      }
+      aCell = idx(r - 1, c);
+      bCell = idx(r, c);
+    } else {
+      const r = randInt(rng, 1, height - 2);
+      const c = randInt(rng, 1, width - 2);
+      covered[idx(r, c)] = 0;
+      covered[idx(r + 1, c + 1)] = 0;
+      if (rng() < 0.5) covered[idx(r, c + 1)] = 0;
+      if (rng() < 0.5) covered[idx(r + 1, c)] = 0;
+      if (c - 1 >= 0 && rng() < 0.5) covered[idx(r + 1, c - 1)] = 0;
+      if (c + 2 < width && rng() < 0.5) covered[idx(r, c + 2)] = 0;
+      aCell = idx(r, c);
+      bCell = idx(r + 1, c + 1);
+    }
+    const aCov = neighbors(dummy, aCell).filter((n) => covered[n]);
+    const bCov = neighbors(dummy, bCell).filter((n) => covered[n]);
+    const aSet = new Set(aCov);
+    const bSet = new Set(bCov);
+    const shared = aCov.filter((n) => bSet.has(n));
+    const onlyA = aCov.filter((n) => !bSet.has(n));
+    const onlyB = bCov.filter((n) => !aSet.has(n));
+    if (shared.length >= 1 && (onlyA.length >= 1 || onlyB.length >= 1)) {
+      const touched = new Set<Cell>([...aCov, ...bCov]);
+      for (let i = 0; i < width * height; i++) {
+        if (covered[i] && !touched.has(i) && rng() < 0.4) mines[i] = 1;
+      }
+      for (const u of shared) mines[u] = 0;
+      mines[pick(rng, shared)] = 1;
+      for (const u of onlyA) mines[u] = 0;
+      const fillOnlyB = onlyB.length >= 1 && rng() < 0.5;
+      for (const u of onlyB) mines[u] = fillOnlyB ? 1 : 0;
+    }
   }
 
   if (rng() < 0.4) {
@@ -577,18 +664,399 @@ function makeCompareDraft(rng: () => number): Position {
   return buildPosition(width, height, covered, flagged, mines);
 }
 
+function makeDiffPairDraft(rng: () => number, target: "1-3" | "1-4"): Position {
+  const is14 = target === "1-4";
+  const width = randInt(rng, 4, 6);
+  const height = randInt(rng, 4, 6);
+  const { covered, flagged, mines } = makeDraftGrid(width, height);
+  const total = width * height;
+  const dummy: Position = { width, height, cells: [] };
+  const idx = (r: number, c: number) => r * width + c;
+  const inBounds = (r: number, c: number) =>
+    r >= 0 && r < height && c >= 0 && c < width;
+
+  // Pick a pair of horizontally adjacent open cells B=(r, c), A=(r, c+1).
+  let r: number;
+  let c: number;
+
+  const shape = randInt(rng, 0, 2);
+  if (is14) {
+    if (shape === 0) {
+      // Open island (2x2 to 3x2) surrounded by covered cells.
+      const islandW = randInt(rng, 2, Math.min(3, width - 2));
+      const islandH = randInt(rng, 2, Math.min(3, height - 2));
+      const r0 = randInt(rng, 1, height - islandH - 1);
+      const c0 = randInt(rng, 1, width - islandW - 1);
+      covered.fill(1);
+      for (let rr = r0; rr < r0 + islandH; rr++) {
+        for (let cc = c0; cc < c0 + islandW; cc++) {
+          covered[idx(rr, cc)] = 0;
+        }
+      }
+      // Optionally carve one extra open cell on the right/bottom flank.
+      if (rng() < 0.5 && c0 + islandW < width) {
+        const er = randInt(rng, r0, r0 + islandH - 1);
+        covered[idx(er, c0 + islandW)] = 0;
+      }
+      r = r0;
+      c = c0;
+    } else if (shape === 1) {
+      // L-shaped wall along top and left, open below-right (plus varied edge notches).
+      r = randInt(rng, 1, Math.min(2, height - 3));
+      c = randInt(rng, 1, Math.min(2, width - 3));
+      for (let rr = 0; rr < r; rr++) {
+        for (let cc = 0; cc < width; cc++) covered[idx(rr, cc)] = 1;
+      }
+      for (let rr = 0; rr < height; rr++) {
+        for (let cc = 0; cc < c; cc++) covered[idx(rr, cc)] = 1;
+      }
+      // Optionally cover an extra bottom row or right edge to keep provable bounded.
+      if (height >= 5 && rng() < 0.5) {
+        for (let cc = 0; cc < width; cc++) covered[idx(height - 1, cc)] = 1;
+      }
+      if (width >= 5 && rng() < 0.55) {
+        for (let rr = 0; rr < height; rr++) covered[idx(rr, width - 1)] = 1;
+      }
+    } else {
+      // Horizontal corridor dead-ending into a wall at col c-1.
+      const corridorW = randInt(rng, 2, Math.min(4, width - 1));
+      r = randInt(rng, 1, height - 2);
+      c = randInt(rng, 1, width - corridorW);
+      covered.fill(1);
+      for (let cc = c; cc < c + corridorW; cc++) {
+        covered[idx(r, cc)] = 0;
+      }
+      if (r + 1 < height && rng() < 0.45) {
+        for (let cc = c; cc < Math.min(width, c + corridorW); cc++) {
+          if (rng() < 0.6) covered[idx(r + 1, cc)] = 0;
+        }
+      }
+    }
+  } else {
+    if (shape === 0) {
+      // Corridor strip between two covered rows (1-1-3-2 style).
+      const stripW = randInt(rng, 3, width);
+      const startC = randInt(rng, 0, width - stripW);
+      r = randInt(rng, 1, height - 2);
+      covered.fill(1);
+      for (let cc = startC; cc < startC + stripW; cc++) {
+        covered[idx(r, cc)] = 0;
+      }
+      c = randInt(rng, startC + 1, startC + stripW - 2);
+    } else if (shape === 1) {
+      // Stepped / open island where (r+1, c-1) is open so |B \ A| = 2.
+      const islandW = randInt(rng, 3, Math.min(4, width - 1));
+      const islandH = randInt(rng, 2, Math.min(3, height - 2));
+      const r0 = randInt(rng, 1, height - islandH - 1);
+      const c0 = randInt(rng, 1, width - islandW);
+      covered.fill(1);
+      for (let rr = r0; rr < r0 + islandH; rr++) {
+        for (let cc = c0; cc < c0 + islandW; cc++) {
+          covered[idx(rr, cc)] = 0;
+        }
+      }
+      r = r0;
+      c = c0 + 1;
+      // Exactly two of the three cells left of B are covered.
+      if (inBounds(r + 1, c - 1)) covered[idx(r + 1, c - 1)] = 0;
+      if (inBounds(r, c - 1)) covered[idx(r, c - 1)] = 1;
+      if (inBounds(r - 1, c - 1)) covered[idx(r - 1, c - 1)] = 1;
+    } else {
+      // Top wall + bottom covered strip with B=(r, c) and A=(r, c+1) in the interior.
+      r = randInt(rng, 1, height - 2);
+      c = randInt(rng, 1, width - 2);
+      covered.fill(1);
+      for (let cc = 0; cc < width; cc++) {
+        covered[idx(r, cc)] = 0;
+      }
+      // Optionally carve a small bulge above/below away from (B, A).
+      for (const ec of [0, width - 1]) {
+        if (Math.abs(ec - c) >= 2 && Math.abs(ec - (c + 1)) >= 2) {
+          if (rng() < 0.45 && inBounds(r + 1, ec)) covered[idx(r + 1, ec)] = 0;
+          if (rng() < 0.35 && inBounds(r - 1, ec)) covered[idx(r - 1, ec)] = 0;
+        }
+      }
+    }
+  }
+
+  const bCell = idx(r, c);
+  const aCell = idx(r, c + 1);
+  covered[bCell] = 0;
+  covered[aCell] = 0;
+
+  const bCov = neighbors(dummy, bCell).filter((n) => covered[n]);
+  const aCov = neighbors(dummy, aCell).filter((n) => covered[n]);
+  const aSet = new Set(aCov);
+  const bSet = new Set(bCov);
+  const onlyB = bCov.filter((n) => !aSet.has(n));
+  const shared = bCov.filter((n) => aSet.has(n));
+  const onlyA = aCov.filter((n) => !bSet.has(n));
+
+  const touched = new Set<Cell>([...bCov, ...aCov]);
+
+  // Randomize mines everywhere outside A and B's covered neighbors first.
+  const density = 0.25 + rng() * 0.4;
+  for (let i = 0; i < total; i++) {
+    if (covered[i] && !touched.has(i) && rng() < density) {
+      mines[i] = 1;
+    }
+  }
+
+  // Exact mines for the target pair: all of onlyB, one of shared, none of onlyA.
+  const needDiff = is14 ? 3 : 2;
+  if (onlyB.length === needDiff && shared.length >= 1) {
+    for (const u of onlyB) mines[u] = 1;
+    for (const u of shared) mines[u] = 0;
+    mines[pick(rng, shared)] = 1;
+    for (const u of onlyA) mines[u] = 0;
+  }
+
+  // Occasionally add a flag in an uncovered cell away from A and B.
+  if (rng() < 0.25) {
+    const flagCands: Cell[] = [];
+    for (let i = 0; i < total; i++) {
+      if (covered[i] || i === aCell || i === bCell) continue;
+      const distA =
+        Math.abs(Math.floor(i / width) - r) + Math.abs((i % width) - (c + 1));
+      const distB =
+        Math.abs(Math.floor(i / width) - r) + Math.abs((i % width) - c);
+      if (distA >= 2 && distB >= 2) flagCands.push(i);
+    }
+    if (flagCands.length > 0) {
+      const fc = pick(rng, flagCands);
+      mines[fc] = 1;
+      flagged[fc] = 1;
+    }
+  }
+
+  return buildPosition(width, height, covered, flagged, mines);
+}
+
+function makeCorner131Draft(rng: () => number): Position {
+  const width = randInt(rng, 4, 7);
+  const height = randInt(rng, 4, 7);
+  const { covered, flagged, mines } = makeDraftGrid(width, height);
+  const total = width * height;
+  const dummy: Position = { width, height, cells: [] };
+  const idx = (r: number, c: number) => r * width + c;
+
+  covered.fill(1);
+  const shape = randInt(rng, 0, 2);
+  let mr: number;
+  let mc: number;
+
+  if (shape === 0) {
+    // Open island (2x2 to 4x4) surrounded by covered cells.
+    const islandW = randInt(rng, 2, Math.min(4, width - 2));
+    const islandH = randInt(rng, 2, Math.min(4, height - 2));
+    mr = randInt(rng, 1, height - islandH - 1);
+    mc = randInt(rng, 1, width - islandW - 1);
+    for (let rr = mr; rr < mr + islandH; rr++) {
+      for (let cc = mc; cc < mc + islandW; cc++) {
+        covered[idx(rr, cc)] = 0;
+      }
+    }
+  } else if (shape === 1) {
+    // L-shaped open region tucked into a corner wall.
+    mr = randInt(rng, 1, Math.min(2, height - 3));
+    mc = randInt(rng, 1, Math.min(2, width - 3));
+    for (let rr = mr; rr < height - (rng() < 0.5 ? 1 : 0); rr++) {
+      for (let cc = mc; cc < width - (rng() < 0.5 ? 1 : 0); cc++) {
+        covered[idx(rr, cc)] = 0;
+      }
+    }
+  } else {
+    // Stepped open pocket: 2x2 around M plus randomized extra open cells.
+    mr = randInt(rng, 1, height - 3);
+    mc = randInt(rng, 1, width - 3);
+    covered[idx(mr, mc)] = 0;
+    covered[idx(mr, mc + 1)] = 0;
+    covered[idx(mr + 1, mc)] = 0;
+    covered[idx(mr + 1, mc + 1)] = 0;
+    if (mc + 2 < width && rng() < 0.6) covered[idx(mr, mc + 2)] = 0;
+    if (mc + 2 < width && rng() < 0.5) covered[idx(mr + 1, mc + 2)] = 0;
+    if (mr + 2 < height && rng() < 0.6) covered[idx(mr + 2, mc)] = 0;
+    if (mr + 2 < height && rng() < 0.5) covered[idx(mr + 2, mc + 1)] = 0;
+  }
+
+  // Often cover one open cell away from the 2x2 block, which notches the wall.
+  if (rng() < 0.6) {
+    const notches: Cell[] = [];
+    for (let i = 0; i < total; i++) {
+      const row = Math.floor(i / width);
+      const col = i % width;
+      if (!covered[i] && (row > mr + 1 || col > mc + 1)) notches.push(i);
+    }
+    if (notches.length > 0) covered[pick(rng, notches)] = 1;
+  }
+
+  // A bare 2x2 block is accepted far more often than any other shape, so
+  // without this most puzzles would be the same few boards.
+  if (covered.filter((v) => v === 0).length === 4 && rng() < 0.9) {
+    const sides = [
+      [mr, mc + 2],
+      [mr + 1, mc + 2],
+      [mr + 2, mc],
+      [mr + 2, mc + 1],
+    ].filter(([row, col]) => row < height && col < width);
+    for (let k = randInt(rng, 1, 2); k > 0; k--) {
+      const [row, col] = pick(rng, sides);
+      covered[idx(row, col)] = 0;
+    }
+  }
+
+  const mCell = idx(mr, mc);
+  const aCell = idx(mr, mc + 1);
+  const bCell = idx(mr + 1, mc);
+
+  const mCov = neighbors(dummy, mCell).filter((n) => covered[n]);
+  const aCov = neighbors(dummy, aCell).filter((n) => covered[n]);
+  const bCov = neighbors(dummy, bCell).filter((n) => covered[n]);
+  const aSet = new Set(aCov);
+  const bSet = new Set(bCov);
+  const mSet = new Set(mCov);
+
+  const mA = mCov.filter((n) => aSet.has(n) && !bSet.has(n));
+  const mB = mCov.filter((n) => bSet.has(n) && !aSet.has(n));
+  const rest = mCov.filter((n) => !aSet.has(n) && !bSet.has(n));
+  const aOnly = aCov.filter((n) => !mSet.has(n));
+  const bOnly = bCov.filter((n) => !mSet.has(n));
+  const touched = new Set<Cell>([...mCov, ...aCov, ...bCov]);
+
+  const density = 0.25 + rng() * 0.45;
+  for (let i = 0; i < total; i++) {
+    if (covered[i] && !touched.has(i) && rng() < density) {
+      mines[i] = 1;
+    }
+  }
+
+  if (rest.length === 1 && mA.length >= 1 && mB.length >= 1) {
+    mines[rest[0]] = 1;
+    for (const u of mA) mines[u] = 0;
+    mines[pick(rng, mA)] = 1;
+    for (const u of mB) mines[u] = 0;
+    mines[pick(rng, mB)] = 1;
+    for (const u of aOnly) mines[u] = 0;
+    for (const u of bOnly) mines[u] = 0;
+  }
+
+  return buildPosition(width, height, covered, flagged, mines);
+}
+
+function makeCorner222Draft(rng: () => number): Position {
+  const width = randInt(rng, 5, 7);
+  const height = randInt(rng, 5, 7);
+  const { covered, flagged, mines } = makeDraftGrid(width, height);
+  const total = width * height;
+  const dummy: Position = { width, height, cells: [] };
+  const idx = (r: number, c: number) => r * width + c;
+  const inBounds = (r: number, c: number) =>
+    r >= 0 && r < height && c >= 0 && c < width;
+
+  // M sits at top-right corner of an open bay; A is left of M, B is below M.
+  covered.fill(1);
+  const mc = randInt(rng, 3, width - 2);
+  const mr = randInt(rng, 1, height - 4);
+  const bayW = randInt(rng, 3, Math.min(4, mc));
+  const bayH = randInt(rng, 3, Math.min(4, height - mr - 1));
+  const r0 = mr;
+  const c0 = mc - bayW + 1;
+
+  for (let rr = r0; rr < r0 + bayH; rr++) {
+    for (let cc = c0; cc < c0 + bayW; cc++) {
+      covered[idx(rr, cc)] = 0;
+    }
+  }
+
+  // Ensure A=(mr, mc-1) has exactly one covered cell outside M: (mr-1, mc-2).
+  // Ensure B=(mr+1, mc) has exactly one covered cell outside M: (mr+2, mc+1).
+  if (inBounds(mr, mc - 2)) covered[idx(mr, mc - 2)] = 0;
+  if (inBounds(mr + 1, mc - 2)) covered[idx(mr + 1, mc - 2)] = 0;
+  if (inBounds(mr - 1, mc - 2)) covered[idx(mr - 1, mc - 2)] = 1;
+  if (inBounds(mr + 2, mc - 1)) covered[idx(mr + 2, mc - 1)] = 0;
+  if (inBounds(mr + 2, mc)) covered[idx(mr + 2, mc)] = 0;
+  if (inBounds(mr + 2, mc + 1)) covered[idx(mr + 2, mc + 1)] = 1;
+
+  // Vary the far bottom-left flank so boards don't all look identical and
+  // flanking numbers don't accidentally form a 1-2 before 2-2-2.
+  if (inBounds(r0 + bayH - 1, c0 - 1) && rng() < 0.7) {
+    covered[idx(r0 + bayH - 1, c0 - 1)] = 0;
+  }
+  if (inBounds(r0 + bayH, c0) && rng() < 0.45) {
+    covered[idx(r0 + bayH, c0)] = 0;
+  }
+  if (inBounds(r0 + bayH, c0 + 1) && rng() < 0.35) {
+    covered[idx(r0 + bayH, c0 + 1)] = 0;
+  }
+  if (bayW >= 4 && inBounds(r0 + 1, c0) && rng() < 0.3) {
+    covered[idx(r0 + 1, c0)] = 1;
+  }
+
+  const mCell = idx(mr, mc);
+  const aCell = idx(mr, mc - 1);
+  const bCell = idx(mr + 1, mc);
+
+  const mCov = neighbors(dummy, mCell).filter((n) => covered[n]);
+  const aCov = neighbors(dummy, aCell).filter((n) => covered[n]);
+  const bCov = neighbors(dummy, bCell).filter((n) => covered[n]);
+  const aSet = new Set(aCov);
+  const bSet = new Set(bCov);
+  const mSet = new Set(mCov);
+
+  const mA = mCov.filter((n) => aSet.has(n) && !bSet.has(n));
+  const mB = mCov.filter((n) => bSet.has(n) && !aSet.has(n));
+  const rest = mCov.filter((n) => !aSet.has(n) && !bSet.has(n));
+  const aOnly = aCov.filter((n) => !mSet.has(n));
+  const bOnly = bCov.filter((n) => !mSet.has(n));
+  const touched = new Set<Cell>([...mCov, ...aCov, ...bCov]);
+
+  const density = 0.28 + rng() * 0.42;
+  for (let i = 0; i < total; i++) {
+    if (covered[i] && !touched.has(i) && rng() < density) {
+      mines[i] = 1;
+    }
+  }
+
+  if (
+    rest.length >= 1 &&
+    mA.length >= 1 &&
+    mB.length >= 1 &&
+    aOnly.length === 1 &&
+    bOnly.length === 1
+  ) {
+    for (const u of rest) mines[u] = 0;
+    for (const u of mA) mines[u] = 0;
+    mines[pick(rng, mA)] = 1;
+    for (const u of mB) mines[u] = 0;
+    mines[pick(rng, mB)] = 1;
+    mines[aOnly[0]] = 1;
+    mines[bOnly[0]] = 1;
+  }
+
+  return buildPosition(width, height, covered, flagged, mines);
+}
+
+/** Far above what any pattern needs, so that a bug fails instead of hanging. */
+const MAX_ATTEMPTS = 200000;
+
 /** A random position that needs `pattern`. The same arguments give the same puzzle. */
 export function generatePuzzle(pattern: PatternId, seed: number): Puzzle {
   const rng = mulberry32(hashSeed(pattern, seed));
 
-  for (;;) {
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     let draft: Position;
     if (pattern === "all-mines") {
       draft = makeRandomDraft(rng, false);
     } else if (pattern === "all-safe") {
       draft = makeRandomDraft(rng, true);
     } else if (pattern === "compare") {
-      draft = makeCompareDraft(rng);
+      draft = trimUntouched(makeCompareDraft(rng));
+    } else if (pattern === "1-3" || pattern === "1-4") {
+      draft = trimUntouched(makeDiffPairDraft(rng, pattern));
+    } else if (pattern === "1-3-1") {
+      draft = trimUntouched(makeCorner131Draft(rng));
+    } else if (pattern === "2-2-2") {
+      draft = trimUntouched(makeCorner222Draft(rng));
     } else {
       draft = makeLinePatternDraft(rng, pattern);
     }
@@ -606,4 +1074,8 @@ export function generatePuzzle(pattern: PatternId, seed: number): Puzzle {
       };
     }
   }
+
+  throw new Error(
+    `Could not generate puzzle for pattern "${pattern}" with seed ${seed}`,
+  );
 }

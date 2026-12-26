@@ -370,6 +370,149 @@ describe("steps soundness and invariants", () => {
       }
     }
   });
+
+  it("stays sound on random dense island boards and triggers every new pattern at least 20 times", () => {
+    const rng = makeRng(20261225);
+    const hits: Record<"1-3" | "1-4" | "1-3-1" | "2-2-2", number> = {
+      "1-3": 0,
+      "1-4": 0,
+      "1-3-1": 0,
+      "2-2-2": 0,
+    };
+
+    const verifyPos = (pos: Position) => {
+      const sol = solve(pos);
+      expect(sol).toBeDefined();
+      const mineSet = new Set(sol!.mines);
+      const safeSet = new Set(sol!.safe);
+
+      const seen = new Map<Cell, Mark>();
+      const steps = explain(pos);
+      for (const step of steps) {
+        checkStepTextRules(step.text);
+        expect(step.mines.length + step.safe.length).toBeGreaterThan(0);
+        if (
+          step.pattern === "1-3" ||
+          step.pattern === "1-4" ||
+          step.pattern === "1-3-1" ||
+          step.pattern === "2-2-2"
+        ) {
+          hits[step.pattern]++;
+        }
+        for (const c of step.mines) {
+          expect(seen.has(c)).toBe(false);
+          expect(pos.cells[c]).toBe("covered");
+          expect(mineSet.has(c)).toBe(true);
+          seen.set(c, "mine");
+        }
+        for (const c of step.safe) {
+          expect(seen.has(c)).toBe(false);
+          expect(pos.cells[c]).toBe("covered");
+          expect(safeSet.has(c)).toBe(true);
+          seen.set(c, "safe");
+        }
+      }
+    };
+
+    const buildBoard = (
+      width: number,
+      height: number,
+      covered: Uint8Array,
+      flagged: Uint8Array,
+      mines: Uint8Array,
+    ): Position => {
+      const cells: CellState[] = new Array(width * height);
+      const pos: Position = { width, height, cells };
+      for (let i = 0; i < cells.length; i++) {
+        if (flagged[i]) cells[i] = "flag";
+        else if (covered[i]) cells[i] = "covered";
+        else {
+          let count = 0;
+          for (const n of neighbors(pos, i)) {
+            if (mines[n]) count++;
+          }
+          cells[i] = count;
+        }
+      }
+      return pos;
+    };
+
+    // Random dense islands, corridors, and notched bays with uniform random mines.
+    for (
+      let trial = 0;
+      trial < 12000 &&
+      (hits["1-3"] < 20 ||
+        hits["1-4"] < 20 ||
+        hits["1-3-1"] < 20 ||
+        hits["2-2-2"] < 20);
+      trial++
+    ) {
+      const shape = trial % 4;
+      const width = shape === 3 ? 5 : 4 + Math.floor(rng() * 2); // 4..5
+      const height =
+        shape === 0 ? 3 : shape === 3 ? 5 : 4 + Math.floor(rng() * 2);
+      const total = width * height;
+      const covered = new Uint8Array(total).fill(1);
+      const flagged = new Uint8Array(total);
+      const mines = new Uint8Array(total);
+
+      if (shape === 0) {
+        // Horizontal corridor between two covered rows.
+        for (let c = 0; c < width; c++) covered[width + c] = 0;
+      } else if (shape === 1) {
+        // 2x2 open island surrounded by covered cells.
+        const r0 = 1;
+        const c0 = 1;
+        covered[r0 * width + c0] = 0;
+        covered[r0 * width + c0 + 1] = 0;
+        covered[(r0 + 1) * width + c0] = 0;
+        covered[(r0 + 1) * width + c0 + 1] = 0;
+      } else if (shape === 2) {
+        // 2x1 open island or L-pocket surrounded by covered cells.
+        covered[1 * width + 1] = 0;
+        covered[1 * width + 2] = 0;
+        covered[2 * width + 1] = 0;
+        if (rng() < 0.5) covered[2 * width + 2] = 0;
+      } else {
+        // 5x5 bay with a corner cutout (natural 2-2-2 arena).
+        const open = [
+          [1, 1],
+          [1, 2],
+          [1, 3],
+          [2, 1],
+          [2, 2],
+          [2, 3],
+          [3, 0],
+          [3, 1],
+          [3, 2],
+          [3, 3],
+        ];
+        for (const [r, c] of open) covered[r * width + c] = 0;
+        if (rng() < 0.5) covered[0 * width + 0] = 0;
+      }
+
+      const density = 0.25 + rng() * 0.5;
+      for (let i = 0; i < total; i++) {
+        if (covered[i] && rng() < density) mines[i] = 1;
+      }
+      if (rng() < 0.08) {
+        const openCells: Cell[] = [];
+        for (let i = 0; i < total; i++) if (!covered[i]) openCells.push(i);
+        if (openCells.length > 0) {
+          const fc = openCells[Math.floor(rng() * openCells.length)];
+          flagged[fc] = 1;
+          mines[fc] = 1;
+        }
+      }
+
+      verifyPos(buildBoard(width, height, covered, flagged, mines));
+    }
+
+    expect(hits["1-3"]).toBeGreaterThanOrEqual(20);
+    expect(hits["1-4"]).toBeGreaterThanOrEqual(20);
+    expect(hits["1-3-1"]).toBeGreaterThanOrEqual(20);
+    expect(hits["2-2-2"]).toBeGreaterThanOrEqual(20);
+  }, 20_000);
 });
 
 describe("line patterns in all four directions and lookalikes", () => {
@@ -445,6 +588,135 @@ describe("line patterns in all four directions and lookalikes", () => {
   });
 });
 
+describe("new patterns in all four rotations and lookalikes", () => {
+  const cases: { id: PatternId; board: string[] }[] = [
+    {
+      id: "1-3",
+      board: [". . . .", "1 1 3 2", ". . . ."],
+    },
+    {
+      id: "1-4",
+      board: [". . . .", ". 4 1 .", ". 2 1 .", ". . . ."],
+    },
+    {
+      id: "1-3-1",
+      board: [". . . .", ". 3 1 .", ". 1 1 .", ". . . ."],
+    },
+    {
+      id: "2-2-2",
+      board: [". . . . .", ". 2 2 2 .", ". 1 0 2 .", "1 1 1 1 .", ". . . . ."],
+    },
+  ];
+
+  for (const { id, board } of cases) {
+    it(`detects ${id} in all four rotations`, () => {
+      let pos = parseBoard(board);
+      for (let rot = 0; rot < 4; rot++) {
+        const step = nextStep(pos, new Map());
+        expect(step).toBeDefined();
+        expect(step!.pattern).toBe(id);
+        checkStepTextRules(step!.text);
+        const sol = solve(pos)!;
+        for (const c of step!.mines) expect(sol.mines).toContain(c);
+        for (const c of step!.safe) expect(sol.safe).toContain(c);
+        pos = rotate90(pos);
+      }
+    });
+  }
+
+  it("does not match 1-3-1 in a straight line", () => {
+    // An adjacent collinear 1-3-1 is unsatisfiable (the two 1s cover all of
+    // the 3's neighbors), so verify it is never misclassified as a 1-3-1 corner.
+    const line = parseBoard([". . .", "1 3 1", ". . ."]);
+    expect(nextStep(line, new Map())?.pattern).not.toBe("1-3-1");
+
+    const gapped = parseBoard([". . . . .", "1 . 3 . 1", ". . . . ."]);
+    expect(solve(gapped)).toBeDefined();
+    expect(nextStep(gapped, new Map())?.pattern).not.toBe("1-3-1");
+  });
+
+  it("does not match 1-3-1 when rest has two cells", () => {
+    const twoRest = parseBoard([
+      ". . . . .",
+      ". . 3 1 .",
+      ". . 1 . .",
+      ". . . . .",
+    ]);
+    expect(solve(twoRest)).toBeDefined();
+    expect(nextStep(twoRest, new Map())?.pattern).not.toBe("1-3-1");
+  });
+
+  it("does not match 2-2-2 when |A\\M| is 2", () => {
+    // M=(1,3)=2, A=(1,2)=2, B=(2,3)=2; A touches (0,1) and (2,1) outside M.
+    const wideA = parseBoard([
+      ". . . . .",
+      ". . 2 2 .",
+      ". . 0 2 .",
+      "1 1 1 1 .",
+      ". . . . .",
+    ]);
+    expect(solve(wideA)).toBeDefined();
+    expect(nextStep(wideA, new Map())?.pattern).not.toBe("2-2-2");
+  });
+
+  it("does not match 2-2-2 in a straight line or when rest is empty", () => {
+    const line = parseBoard([". . . .", "2 2 2 2", ". . . ."]);
+    expect(solve(line)).toBeDefined();
+    expect(nextStep(line, new Map())?.pattern).not.toBe("2-2-2");
+
+    // Corner cell (0,4) opened as 2, leaving rest = M \ A \ B empty.
+    const noRest = parseBoard([
+      ". . . . 2",
+      ". 2 2 2 .",
+      ". 1 0 2 .",
+      "1 1 1 1 .",
+      ". . . . .",
+    ]);
+    expect(solve(noRest)).toBeDefined();
+    expect(nextStep(noRest, new Map())?.pattern).not.toBe("2-2-2");
+  });
+
+  it("does not match 1-3 when there is no shared unknown or |B\\A| != 2", () => {
+    const disjoint = parseBoard([". 1 2 .", ". 1 3 .", ". 1 2 ."]);
+    expect(solve(disjoint)).toBeDefined();
+    expect(nextStep(disjoint, new Map())?.pattern).not.toBe("1-3");
+
+    const oneFour = parseBoard([". . . .", ". 4 1 .", ". 2 1 .", ". . . ."]);
+    expect(nextStep(oneFour, new Map())?.pattern).toBe("1-4");
+  });
+
+  it("reports reduce when flags lower 2-4 into 1-3 or 2-5 into 1-4", () => {
+    const reduced13 = parseBoard([". . . .", "2 2 4 2", ". F . ."]);
+    expect(solve(reduced13)).toBeDefined();
+    const step13 = nextStep(reduced13, new Map());
+    expect(step13).toBeDefined();
+    expect(step13!.pattern).toBe("reduce");
+    expect(step13!.text).toContain("1-3");
+    checkStepTextRules(step13!.text);
+
+    const reduced14 = parseBoard([". . . .", ". 5 2 .", ". F 2 .", ". . . ."]);
+    expect(solve(reduced14)).toBeDefined();
+    const step14 = nextStep(reduced14, new Map());
+    expect(step14).toBeDefined();
+    expect(step14!.pattern).toBe("reduce");
+    expect(step14!.text).toContain("1-4");
+    checkStepTextRules(step14!.text);
+  });
+
+  it("mentions the corner cell in 1-3-1 corner explanations", () => {
+    const pos = parseBoard([". . . .", ". 3 1 .", ". 1 1 .", ". . . ."]);
+    const sol = solve(pos);
+    expect(sol).toBeDefined();
+    const step = nextStep(pos, new Map());
+    expect(step).toBeDefined();
+    expect(step!.pattern).toBe("1-3-1");
+    expect(step!.text).toContain("corner cell");
+    for (const c of step!.mines) expect(sol!.mines).toContain(c);
+    for (const c of step!.safe) expect(sol!.safe).toContain(c);
+    checkStepTextRules(step!.text);
+  });
+});
+
 describe("generator", () => {
   for (const pattern of PATTERN_IDS) {
     it(`produces valid, deterministic, varied puzzles for ${pattern} across 100 seeds`, () => {
@@ -498,7 +770,7 @@ describe("generator", () => {
 });
 
 describe("lessons", () => {
-  it("contains eight lessons in PATTERN_IDS order", () => {
+  it("contains twelve lessons in PATTERN_IDS order", () => {
     expect(LESSONS.map((l) => l.id)).toEqual([...PATTERN_IDS]);
   });
 

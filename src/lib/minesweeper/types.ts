@@ -43,6 +43,10 @@ export const PATTERN_IDS = [
   "1-2",
   "1-2-1",
   "1-2-2-1",
+  "1-3",
+  "1-4",
+  "1-3-1",
+  "2-2-2",
   "reduce",
   "compare",
 ] as const;

@@ -7,6 +7,7 @@ import {
   Show,
   type Component,
 } from "solid-js";
+import { chord } from "../../lib/minesweeper/chord";
 import type { Cell, Mark, Marks, Position } from "../../lib/minesweeper/types";
 
 export interface BoardProps {
@@ -18,25 +19,28 @@ export interface BoardProps {
   wrongCell?: Cell;
   solved?: boolean;
   onMark: (cell: Cell, kind: Mark) => void;
+  onChord: (cell: Cell) => void;
   disabled?: boolean;
   label: string;
 }
 
 /**
  * Classic number order with >= 4.5:1 contrast on stone-50 / amber-50.
+ * Hex values so the SVG pattern cards can share the same colors.
  */
-const NUMBER_COLORS: Record<number, string> = {
-  1: "text-blue-700",
-  2: "text-green-800",
-  3: "text-red-700",
-  4: "text-indigo-900",
-  5: "text-red-900",
-  6: "text-teal-800",
-  7: "text-stone-900",
-  8: "text-stone-700",
+export const NUMBER_HEX: Record<number, string> = {
+  1: "#1d4ed8",
+  2: "#166534",
+  3: "#b91c1c",
+  4: "#312e81",
+  5: "#7f1d1d",
+  6: "#115e59",
+  7: "#1c1917",
+  8: "#44403c",
 };
 
 const MAX_COLUMNS = 7;
+const EMPTY_CELLS: ReadonlySet<Cell> = new Set();
 
 export const PlayerFlagIcon: Component<{
   class?: string;
@@ -108,10 +112,12 @@ const Board: Component<BoardProps> = (props) => {
   const [activeCell, setActiveCell] = createSignal<Cell>(
     firstInteractiveCell(props.position),
   );
+  const [heldNumber, setHeldNumber] = createSignal<Cell | undefined>(undefined);
   let grid!: HTMLDivElement;
 
   createEffect(() => {
     setActiveCell(firstInteractiveCell(props.position));
+    setHeldNumber(undefined);
   });
 
   const columns = createMemo(() => Math.min(MAX_COLUMNS, props.position.width));
@@ -125,6 +131,12 @@ const Board: Component<BoardProps> = (props) => {
   const maxWidthPx = createMemo(() => {
     const count = columns();
     return count * 44 + Math.max(0, count - 1) + 2;
+  });
+
+  const pressedCells = createMemo<ReadonlySet<Cell>>(() => {
+    const held = heldNumber();
+    if (held === undefined) return EMPTY_CELLS;
+    return new Set(chord(props.position, props.marks, held)?.unmarked);
   });
 
   const focusCell = (cell: Cell) => {
@@ -177,6 +189,14 @@ const Board: Component<BoardProps> = (props) => {
     }
 
     const state = props.position.cells[cell];
+    if (typeof state === "number" && state > 0) {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        if (!props.disabled) props.onChord(cell);
+      }
+      return;
+    }
+
     const canMark =
       !props.disabled && state === "covered" && !props.marks.has(cell);
     if (!canMark) return;
@@ -241,6 +261,10 @@ const Board: Component<BoardProps> = (props) => {
                 const isWrong = () => props.wrongCell === cell();
                 const isUnknowableFade = () =>
                   props.solved === true && isCovered() && !mark();
+                const isChordPressed = () => pressedCells().has(cell());
+                const canChord = () =>
+                  !props.disabled &&
+                  chord(props.position, props.marks, cell()) !== undefined;
                 const tabIndex = () => (activeCell() === cell() ? 0 : -1);
 
                 const cellRingClasses = () =>
@@ -265,6 +289,7 @@ const Board: Component<BoardProps> = (props) => {
                   if (mark() === "mine") return "bg-red-50/75";
                   if (mark() === "safe") return "bg-stone-50";
                   if (isUnknowableFade()) return "bg-stone-200/50";
+                  if (isChordPressed()) return "bg-stone-100";
                   return "bg-stone-200";
                 };
 
@@ -278,7 +303,17 @@ const Board: Component<BoardProps> = (props) => {
                         tabIndex={tabIndex()}
                         aria-label={cellAriaLabel(row, col, cell())}
                         onFocus={() => setActiveCell(cell())}
-                        onClick={() => setActiveCell(cell())}
+                        onClick={() => {
+                          setActiveCell(cell());
+                          if (!props.disabled) props.onChord(cell());
+                        }}
+                        onPointerDown={(event) => {
+                          if (event.button !== 0 || !canChord()) return;
+                          setHeldNumber(cell());
+                        }}
+                        onPointerUp={() => setHeldNumber(undefined)}
+                        onPointerCancel={() => setHeldNumber(undefined)}
+                        onPointerLeave={() => setHeldNumber(undefined)}
                         onKeyDown={(event) =>
                           handleKeyDown(event, row, col, cell())
                         }
@@ -286,6 +321,7 @@ const Board: Component<BoardProps> = (props) => {
                           "relative flex aspect-square w-full items-center justify-center text-base font-semibold tabular-nums transition-colors duration-150 motion-reduce:transition-none",
                           "focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-stone-900",
                           staticBg(),
+                          canChord() ? "cursor-pointer" : "cursor-default",
                           cellRingClasses(),
                         )}
                       >
@@ -300,7 +336,7 @@ const Board: Component<BoardProps> = (props) => {
                         >
                           <span
                             aria-hidden="true"
-                            class={NUMBER_COLORS[state() as number]}
+                            style={{ color: NUMBER_HEX[state() as number] }}
                           >
                             {state() as number}
                           </span>
@@ -338,6 +374,7 @@ const Board: Component<BoardProps> = (props) => {
                           coveredBg(),
                           !mark() &&
                             !isUnknowableFade() &&
+                            !isChordPressed() &&
                             "shadow-[inset_1.5px_1.5px_0_rgba(255,255,255,0.85),inset_-1.5px_-1.5px_0_rgba(120,113,108,0.3)]",
                           isInteractive() &&
                             "cursor-pointer hover:bg-stone-100 active:bg-stone-200/80 active:shadow-none",

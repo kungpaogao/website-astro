@@ -6,20 +6,14 @@ import MinesweeperTrainer from "../components/minesweeper/MinesweeperTrainer.tsx
 const layoutProps: Props = {
   title: "Minesweeper",
   description:
-    "Learn common minesweeper patterns on frozen boards, then practice spotting every mine and clear cell that can be proved.",
-  path: "/minesweeper",
+    "Learn common minesweeper patterns and practice them on random boards.",
+  path: "/mines",
 };
 ---
 
 <Layout {...layoutProps} className="mx-auto w-full max-w-prose">
   <header class="prose mb-6">
     <h1>Minesweeper</h1>
-    <p>
-      Each board is a frozen position. Marking a cell never reveals new numbers,
-      so your job is to mark every covered cell that can be proved to be a mine
-      or clear, and leave the rest alone. Choose Clear or Mine beside a board to
-      mark cells, or right click a covered cell to mark a mine.
-    </p>
   </header>
 
   <MinesweeperTrainer client:only="solid-js" />

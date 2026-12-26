@@ -1,10 +1,10 @@
-import clsx from "clsx";
 import {
   batch,
   createEffect,
   createMemo,
   createSignal,
-  For,
+  onCleanup,
+  onMount,
   Show,
   type Component,
 } from "solid-js";
@@ -13,7 +13,6 @@ import { LESSONS } from "../../lib/minesweeper/lessons";
 import { solve } from "../../lib/minesweeper/solver";
 import { explain } from "../../lib/minesweeper/steps";
 import {
-  PATTERN_IDS,
   type Cell,
   type Mark,
   type PatternId,
@@ -23,16 +22,9 @@ import {
   type Step,
 } from "../../lib/minesweeper/types";
 import { createAttempt } from "./attempt";
-import Board from "./Board";
-import {
-  FeedbackBar,
-  hintLabel,
-  primaryButton,
-  secondaryButton,
-  ToolSwitch,
-} from "./Controls";
-
-type PracticeChoice = "mixed" | PatternId;
+import LessonPanel from "./LessonPanel";
+import PatternGallery from "./PatternGallery";
+import PracticePanel, { type PracticeChoice } from "./PracticePanel";
 
 const EMPTY_SOLUTION: Solution = { mines: [], safe: [], unknown: [] };
 const EMPTY_POSITION: Position = { width: 1, height: 1, cells: [0] };
@@ -47,12 +39,10 @@ function randomSeed(): number {
 }
 
 function pickMixedPattern(previous: PatternId | undefined): PatternId {
-  const choices = PATTERN_IDS.filter((id) => id !== previous);
-  return choices[Math.floor(Math.random() * choices.length)];
-}
-
-function lessonTitle(id: PatternId): string {
-  return LESSONS.find((lesson) => lesson.id === id)?.title ?? id;
+  const ids = LESSONS.map((lesson) => lesson.id);
+  const choices = ids.filter((id) => id !== previous);
+  const pool = choices.length > 0 ? choices : ids;
+  return pool[Math.floor(Math.random() * pool.length)];
 }
 
 function solveLessonPosition(position: Position): Solution {
@@ -71,26 +61,42 @@ function makePuzzle(
   };
 }
 
+function lessonById(id: string | undefined) {
+  if (!id) return undefined;
+  return LESSONS.find((lesson) => lesson.id === id);
+}
+
+function patternIdFromHash(hash: string): PatternId | undefined {
+  const raw = hash.startsWith("#") ? hash.slice(1) : hash;
+  if (!raw) return undefined;
+  return lessonById(raw)?.id;
+}
+
+function prefersReducedMotion(): boolean {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 const MinesweeperTrainer: Component = () => {
-  const initialLesson = LESSONS[0];
-  const [lessonIndex, setLessonIndex] = createSignal(0);
+  const startId =
+    typeof window === "undefined"
+      ? undefined
+      : patternIdFromHash(window.location.hash);
+  const startLesson = lessonById(startId) ?? LESSONS[0];
+
+  const [openId, setOpenId] = createSignal<PatternId | undefined>(startId);
   const [learnTool, setLearnTool] = createSignal<Mark>("safe");
   const learnAttempt = createAttempt(
-    initialLesson?.position ?? EMPTY_POSITION,
-    initialLesson
-      ? solveLessonPosition(initialLesson.position)
-      : EMPTY_SOLUTION,
+    startLesson?.position ?? EMPTY_POSITION,
+    startLesson ? solveLessonPosition(startLesson.position) : EMPTY_SOLUTION,
   );
 
-  const currentLesson = createMemo(() => LESSONS[lessonIndex()]);
-  const isLastLesson = createMemo(() => lessonIndex() >= LESSONS.length - 1);
-
-  const selectLesson = (index: number) => {
-    const lesson = LESSONS[index];
-    if (!lesson) return;
-    setLessonIndex(index);
-    learnAttempt.load(lesson.position, solveLessonPosition(lesson.position));
-  };
+  const currentLesson = createMemo(() => lessonById(openId()));
+  const nextLessonId = createMemo(() => {
+    const id = openId();
+    if (!id) return undefined;
+    const index = LESSONS.findIndex((lesson) => lesson.id === id);
+    return index >= 0 ? LESSONS[index + 1]?.id : undefined;
+  });
 
   const [practiceChoice, setPracticeChoice] =
     createSignal<PracticeChoice>("mixed");
@@ -113,7 +119,11 @@ const MinesweeperTrainer: Component = () => {
   );
 
   let countedCurrentPuzzle = false;
-  let practiceSection!: HTMLElement;
+  let practiceSection: HTMLElement | undefined;
+  let patternsSection: HTMLElement | undefined;
+  let lessonHeading: HTMLHeadingElement | undefined;
+  let lastCardId: PatternId | undefined = startId;
+  const cardEls = new Map<PatternId, HTMLAnchorElement>();
 
   createEffect(() => {
     if (practiceAttempt.solved() && !countedCurrentPuzzle) {
@@ -167,22 +177,83 @@ const MinesweeperTrainer: Component = () => {
     startNewPuzzle(choice);
   };
 
+  const scrollIfNeeded = (section: HTMLElement | undefined) => {
+    if (!section) return;
+    const top = section.getBoundingClientRect().top;
+    if (top >= 0 && top < window.innerHeight) return;
+    section.scrollIntoView({
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+      block: "start",
+    });
+  };
+
+  const focusLesson = () => {
+    lessonHeading?.focus({ preventScroll: true });
+    scrollIfNeeded(patternsSection);
+  };
+
+  const focusGalleryCard = () => {
+    const id = lastCardId;
+    if (!id) return;
+    cardEls.get(id)?.focus({ preventScroll: true });
+    scrollIfNeeded(patternsSection);
+  };
+
+  const showLesson = (id: PatternId, focus: boolean) => {
+    const lesson = lessonById(id);
+    if (!lesson) return;
+    lastCardId = lesson.id;
+    batch(() => {
+      setOpenId(lesson.id);
+      learnAttempt.load(lesson.position, solveLessonPosition(lesson.position));
+    });
+    if (focus) queueMicrotask(focusLesson);
+  };
+
+  const showGallery = (focus: boolean) => {
+    setOpenId(undefined);
+    if (focus) queueMicrotask(focusGalleryCard);
+  };
+
+  const applyHash = (hash: string, focus: boolean) => {
+    const id = patternIdFromHash(hash);
+    if (id) showLesson(id, focus);
+    else showGallery(focus);
+  };
+
+  onMount(() => {
+    const onHashChange = () => applyHash(window.location.hash, true);
+    window.addEventListener("hashchange", onHashChange);
+    onCleanup(() => window.removeEventListener("hashchange", onHashChange));
+  });
+
+  /** Drops the hash without the jump to the top that `#` would cause. */
+  const goToGallery = (event: MouseEvent) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    history.pushState(null, "", window.location.pathname);
+    showGallery(true);
+  };
+
   const practiceThisPattern = () => {
     const lesson = currentLesson();
     if (!lesson) return;
     selectPracticeChoice(lesson.id);
-    const reducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
     practiceSection?.scrollIntoView({
-      behavior: reducedMotion ? "auto" : "smooth",
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
       block: "start",
     });
   };
 
   return (
     <div class="flex flex-col gap-8">
-      <section aria-labelledby="patterns-heading" class="flex flex-col gap-4">
+      <section
+        ref={(el) => {
+          patternsSection = el;
+        }}
+        aria-labelledby="patterns-heading"
+        class="flex scroll-mt-16 flex-col gap-4"
+      >
         <h2
           id="patterns-heading"
           class="font-serif text-2xl leading-tight text-stone-900"
@@ -190,260 +261,56 @@ const MinesweeperTrainer: Component = () => {
           Patterns
         </h2>
 
-        <div
-          role="group"
-          aria-label="Choose a pattern"
-          class="flex flex-wrap gap-1.5"
+        <Show
+          when={currentLesson()}
+          fallback={
+            <PatternGallery
+              cardRef={(id, el) => {
+                cardEls.set(id, el);
+              }}
+            />
+          }
         >
-          <For each={LESSONS}>
-            {(lesson, index) => (
-              <button
-                type="button"
-                aria-pressed={lessonIndex() === index()}
-                onClick={() => selectLesson(index())}
-                class={clsx(
-                  "min-h-10 cursor-pointer border px-3 text-sm font-medium transition-colors motion-reduce:transition-none",
-                  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900",
-                  lessonIndex() === index()
-                    ? "border-stone-900 bg-stone-900 text-white"
-                    : "border-stone-300 bg-white text-stone-800 hover:border-stone-800 hover:bg-stone-50",
-                )}
-              >
-                {lesson.title}
-              </button>
-            )}
-          </For>
-        </div>
-
-        <Show when={currentLesson()}>
           {(lesson) => (
-            <div class="flex flex-col gap-4 border border-stone-200 bg-white/80 p-3 sm:p-4">
-              <div class="flex flex-col gap-1.5">
-                <h3 class="font-serif text-xl leading-snug text-stone-900">
-                  {lesson().title}
-                </h3>
-                <p class="text-sm font-medium text-stone-900">
-                  {lesson().rule}
-                </p>
-                <p class="text-sm leading-relaxed text-stone-600">
-                  {lesson().why}
-                </p>
-              </div>
-
-              <ToolSwitch
-                value={learnTool()}
-                onChange={setLearnTool}
-                label="Lesson mark tool"
-              />
-
-              <Board
-                position={learnAttempt.position()}
-                marks={learnAttempt.marks()}
-                activeTool={learnTool()}
-                highlightedNumbers={learnAttempt.highlightedNumbers()}
-                highlightedTargets={learnAttempt.highlightedTargets()}
-                wrongCell={learnAttempt.wrongCell()}
-                solved={learnAttempt.solved()}
-                onMark={(cell, kind) => learnAttempt.mark(cell, kind)}
-                disabled={learnAttempt.solved()}
-                label={`${lesson().title} example board`}
-              />
-
-              <FeedbackBar
-                message={learnAttempt.message()}
-                tone={learnAttempt.messageTone()}
-              />
-
-              <div class="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  disabled={learnAttempt.solved()}
-                  onClick={() => learnAttempt.hint()}
-                  class={secondaryButton}
-                >
-                  {hintLabel(learnAttempt.hintStage())}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => learnAttempt.reset()}
-                  class={secondaryButton}
-                >
-                  Start over
-                </button>
-                <button
-                  type="button"
-                  disabled={isLastLesson()}
-                  onClick={() => selectLesson(lessonIndex() + 1)}
-                  class={secondaryButton}
-                >
-                  Next pattern
-                </button>
-                <button
-                  type="button"
-                  onClick={practiceThisPattern}
-                  class={primaryButton}
-                >
-                  Practice this pattern
-                </button>
-              </div>
-            </div>
+            <LessonPanel
+              lesson={lesson()}
+              nextId={nextLessonId()}
+              attempt={learnAttempt}
+              tool={learnTool()}
+              onTool={setLearnTool}
+              headingRef={(el) => {
+                lessonHeading = el;
+              }}
+              onBack={goToGallery}
+              onPractice={practiceThisPattern}
+            />
           )}
         </Show>
       </section>
 
-      <section
-        id="practice"
-        ref={practiceSection}
-        aria-labelledby="practice-heading"
-        class="flex scroll-mt-16 flex-col gap-4"
-      >
-        <h2
-          id="practice-heading"
-          class="font-serif text-2xl leading-tight text-stone-900"
-        >
-          Practice
-        </h2>
-
-        <div
-          role="group"
-          aria-label="Choose a practice pattern"
-          class="flex flex-wrap gap-1.5"
-        >
-          <button
-            type="button"
-            aria-pressed={practiceChoice() === "mixed"}
-            onClick={() => selectPracticeChoice("mixed")}
-            class={clsx(
-              "min-h-10 cursor-pointer border px-3 text-sm font-medium transition-colors motion-reduce:transition-none",
-              "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900",
-              practiceChoice() === "mixed"
-                ? "border-stone-900 bg-stone-900 text-white"
-                : "border-stone-300 bg-white text-stone-800 hover:border-stone-800 hover:bg-stone-50",
-            )}
-          >
-            Mixed
-          </button>
-          <For each={LESSONS}>
-            {(lesson) => (
-              <button
-                type="button"
-                aria-pressed={practiceChoice() === lesson.id}
-                onClick={() => selectPracticeChoice(lesson.id)}
-                class={clsx(
-                  "min-h-10 cursor-pointer border px-3 text-sm font-medium transition-colors motion-reduce:transition-none",
-                  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900",
-                  practiceChoice() === lesson.id
-                    ? "border-stone-900 bg-stone-900 text-white"
-                    : "border-stone-300 bg-white text-stone-800 hover:border-stone-800 hover:bg-stone-50",
-                )}
-              >
-                {lesson.title}
-              </button>
-            )}
-          </For>
-        </div>
-
-        <div class="flex flex-col gap-4 border border-stone-200 bg-white/80 p-3 sm:p-4">
-          <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <p class="text-sm font-medium text-stone-900 tabular-nums">
-              {practiceAttempt.foundCount()} of {practiceAttempt.totalCount()}{" "}
-              found
-            </p>
-            <p class="text-xs text-stone-500 tabular-nums">
-              Solved {solvedCount()}, {cleanCount()} without a mistake or hint
-            </p>
-          </div>
-
-          <ToolSwitch
-            value={practiceTool()}
-            onChange={setPracticeTool}
-            label="Practice mark tool"
-          />
-
-          <Board
-            position={practiceAttempt.position()}
-            marks={practiceAttempt.marks()}
-            activeTool={practiceTool()}
-            highlightedNumbers={practiceHighlightedNumbers()}
-            highlightedTargets={practiceHighlightedTargets()}
-            wrongCell={practiceAttempt.wrongCell()}
-            solved={practiceAttempt.solved()}
-            onMark={(cell, kind) => practiceAttempt.mark(cell, kind)}
-            disabled={practiceAttempt.solved()}
-            label="Practice board"
-          />
-
-          <FeedbackBar
-            message={practiceAttempt.message()}
-            tone={practiceAttempt.messageTone()}
-          />
-
-          <div class="flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={practiceAttempt.solved()}
-              onClick={() => practiceAttempt.hint()}
-              class={secondaryButton}
-            >
-              {hintLabel(practiceAttempt.hintStage())}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setHoveredStep(undefined);
-                practiceAttempt.reset();
-              }}
-              class={secondaryButton}
-            >
-              Start over
-            </button>
-            <button
-              type="button"
-              onClick={() => startNewPuzzle()}
-              class={practiceAttempt.solved() ? primaryButton : secondaryButton}
-            >
-              New puzzle
-            </button>
-          </div>
-
-          <Show when={practiceAttempt.solved()}>
-            <div class="flex flex-col gap-2 border-t border-stone-200 pt-3">
-              <Show when={practiceChoice() === "mixed"}>
-                <p class="text-sm font-medium text-stone-900">
-                  Pattern: {lessonTitle(puzzle().pattern)}
-                </p>
-              </Show>
-              <Show when={reasoning().length > 0}>
-                <p class="text-xs font-medium tracking-wider text-stone-500 uppercase">
-                  Reasoning
-                </p>
-                <ol
-                  class="flex list-decimal flex-col gap-1 pl-5 text-sm text-stone-700"
-                  onMouseLeave={() => setHoveredStep(undefined)}
-                >
-                  <For each={reasoning()}>
-                    {(step, index) => (
-                      <li
-                        tabIndex={0}
-                        onMouseEnter={() => setHoveredStep(index())}
-                        onFocus={() => setHoveredStep(index())}
-                        onBlur={() => setHoveredStep(undefined)}
-                        class={clsx(
-                          "cursor-default px-2 py-1.5 leading-snug transition-colors motion-reduce:transition-none",
-                          "hover:bg-stone-100 focus-visible:bg-stone-100 focus-visible:outline-2 focus-visible:outline-stone-900",
-                          hoveredStep() === index() && "bg-stone-100",
-                        )}
-                      >
-                        {step.text}
-                      </li>
-                    )}
-                  </For>
-                </ol>
-              </Show>
-            </div>
-          </Show>
-        </div>
-      </section>
+      <PracticePanel
+        sectionRef={(el) => {
+          practiceSection = el;
+        }}
+        choice={practiceChoice()}
+        onChoice={selectPracticeChoice}
+        tool={practiceTool()}
+        onTool={setPracticeTool}
+        puzzle={puzzle()}
+        attempt={practiceAttempt}
+        solvedCount={solvedCount()}
+        cleanCount={cleanCount()}
+        reasoning={reasoning()}
+        hoveredStep={hoveredStep()}
+        onHoverStep={setHoveredStep}
+        highlightedNumbers={practiceHighlightedNumbers()}
+        highlightedTargets={practiceHighlightedTargets()}
+        onNewPuzzle={() => startNewPuzzle()}
+        onReset={() => {
+          setHoveredStep(undefined);
+          practiceAttempt.reset();
+        }}
+      />
     </div>
   );
 };

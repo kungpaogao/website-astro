@@ -5,6 +5,7 @@ import {
   onCleanup,
   type Accessor,
 } from "solid-js";
+import { chord as readChord } from "../../lib/minesweeper/chord";
 import { nextStep } from "../../lib/minesweeper/steps";
 import type {
   Cell,
@@ -34,6 +35,7 @@ export interface Attempt {
   foundCount: Accessor<number>;
   totalCount: Accessor<number>;
   mark: (cell: Cell, kind: Mark) => boolean;
+  chord: (cell: Cell) => void;
   hint: () => void;
   reset: () => void;
   load: (position: Position, solution: Solution) => void;
@@ -161,7 +163,7 @@ export function createAttempt(
       setMistakes((count) => count + 1);
       flashWrong(cell);
       setMessage(
-        "That cell cannot be known yet. Both a mine and a clear cell fit the numbers.",
+        "That cell cannot be known. Both a mine and a clear cell fit the numbers.",
       );
       setMessageTone("error");
       return false;
@@ -183,19 +185,48 @@ export function createAttempt(
 
     if (!isMine && !isSafe) return false;
 
-    clearWrongFlash();
     const next = new Map(marks());
     next.set(cell, kind);
-    setMarks(next);
+    finishMarks(next);
+    return true;
+  };
 
+  const finishMarks = (next: Marks, incompleteMessage = "") => {
+    clearWrongFlash();
+    setMarks(next);
     if (isSolved(solution(), next)) {
       setMessage(solvedMessage(solution()));
       setMessageTone("done");
     } else {
-      setMessage("");
+      setMessage(incompleteMessage);
       setMessageTone("neutral");
     }
-    return true;
+  };
+
+  const chord = (cell: Cell) => {
+    if (solved()) return;
+    const result = readChord(position(), marks(), cell);
+    if (!result) return;
+
+    if (result.missing === 0) {
+      clearHint();
+      const next = new Map(marks());
+      for (const target of result.unmarked) {
+        next.set(target, "safe");
+      }
+      finishMarks(next);
+      return;
+    }
+
+    // An open hint keeps its text for as long as its cells are highlighted.
+    if (result.missing > 0 && hintStage() === 0) {
+      const number = position().cells[cell];
+      const noun = result.missing === 1 ? "mine" : "mines";
+      setMessage(
+        `This ${number} still needs ${result.missing} ${noun} marked.`,
+      );
+      setMessageTone("neutral");
+    }
   };
 
   const hint = () => {
@@ -242,17 +273,8 @@ export function createAttempt(
         next.set(cell, "safe");
       }
     }
-    clearWrongFlash();
     clearHint();
-    setMarks(next);
-
-    if (isSolved(solution(), next)) {
-      setMessage(solvedMessage(solution()));
-      setMessageTone("done");
-    } else {
-      setMessage("Hint applied.");
-      setMessageTone("neutral");
-    }
+    finishMarks(next, "Hint applied.");
   };
 
   return {
@@ -271,6 +293,7 @@ export function createAttempt(
     foundCount,
     totalCount,
     mark,
+    chord,
     hint,
     reset,
     load,

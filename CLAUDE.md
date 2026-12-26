@@ -32,7 +32,7 @@ This document provides comprehensive guidance for AI assistants working with thi
 - Per-page social preview images generated at build time with Satori
 - Playable contract bridge game with double dummy analysis (`/bridge`)
 - Tree shadow simulator with physically correct dappled light (`/dapple`)
-- Minesweeper pattern lessons and generated puzzles (`/minesweeper`)
+- Minesweeper pattern lessons and generated puzzles (`/mines`)
 
 ---
 
@@ -80,7 +80,7 @@ website-astro/
 │   │   ├── projects/       # Projects listing and pages
 │   │   ├── bridge.astro    # Bridge game against three robots
 │   │   ├── dapple.astro    # Tree shadow simulator
-│   │   ├── minesweeper.astro # Minesweeper patterns
+│   │   ├── mines.astro     # Minesweeper patterns
 │   │   ├── read.astro      # Knowledge/reading log
 │   │   ├── places.astro    # Interactive places map
 │   │   ├── design.astro    # Design/style guide
@@ -521,15 +521,16 @@ number then means little.
 
 ## Minesweeper Patterns
 
-`/minesweeper` teaches eight patterns with preset boards, then generates random
-puzzles for them. A puzzle is a frozen position: marking a cell never reveals a
-number, and the player marks only the cells that can be proved.
+`/mines` teaches common patterns with preset boards, then generates random
+puzzles for them. The gallery links to each lesson by hash (`/mines#1-3-1`). A
+puzzle is a frozen position: marking a cell never reveals a number, and the
+player marks only the cells that can be proved.
 
 The engine is in `src/lib/minesweeper/`: `types.ts` (shared vocabulary),
 `solver.ts` (exhaustive search), `steps.ts` (the taught rules, with an
-explanation for each step), `generator.ts` and `lessons.ts`. The UI is in
-`src/components/minesweeper/`, and `attempt.ts` holds the marking and hint logic
-that lessons and practice share.
+explanation for each step), `chord.ts` (clicking a number to clear around it),
+`generator.ts` and `lessons.ts`. The UI is in `src/components/minesweeper/`, and
+`attempt.ts` holds the marking and hint logic that lessons and practice share.
 
 ### Key invariants
 
@@ -538,6 +539,8 @@ that lessons and practice share.
   board only when both agree on every cell, so hints never run dry.
 - **A puzzle needs its pattern.** Except for the two counting patterns, a board
   that counting alone can finish is rejected.
+- **A chord cannot be wrong.** Only correct marks are ever accepted, so once a
+  number has all its mines, its other neighbors are clear.
 - **No deduction uses the total mine count**, because the page never gives it.
 - **Boards are at most 7 columns wide**, so that cells stay large enough to tap
   on a 320px screen.
