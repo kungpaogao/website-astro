@@ -103,6 +103,10 @@ export function parseRichTextBlock({
     .join("");
 }
 
+function escapeAttribute(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+}
+
 export function parseHeading(
   richTextBlock: RichTextBlock,
   level: number,
@@ -220,20 +224,21 @@ export function parse(
       const plainTextCaption = parseRichTextBlock({ rich_text: caption });
       return `[${plainTextCaption || url}](${url})`.concat(EOL);
     case "image":
-      const imgAlt =
-        parseRichTextBlock({ rich_text: block.image.caption }) || "image";
-      const imgUrl = block.image[block.image.type].url.split("?");
-      const imgSrc = imgUrl[0];
-      const imgParams = new URLSearchParams(imgUrl[1]);
-      if (!imgParams) {
-        return html`<img src="${imgSrc}" alt="${imgAlt}"`.concat(EOL);
-      } else {
-        return `<Image src=${imgSrc} width="${imgParams.get(
-          "w",
-        )}" height="${imgParams.get(
-          "h",
-        )}" format="webp" alt="${imgAlt}" />`.concat(EOL);
+      const imgAlt = escapeAttribute(
+        richTextToPlainText(block.image.caption) || "image",
+      );
+      const imgUrl: string = block.image[block.image.type].url;
+      // Only images that `getAssetUrl` downloaded can go through `<Image>`.
+      if (!imgUrl.startsWith("{import(")) {
+        return `<img src="${escapeAttribute(imgUrl)}" alt="${imgAlt}" />${EOL}`;
       }
+      const [imgSrc, imgQuery] = imgUrl.split("?");
+      const imgParams = new URLSearchParams(imgQuery);
+      return `<Image src=${imgSrc} width="${imgParams.get(
+        "w",
+      )}" height="${imgParams.get(
+        "h",
+      )}" format="webp" alt="${imgAlt}" />`.concat(EOL);
     case "video":
       return html`
         <video controls>
