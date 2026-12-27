@@ -38,7 +38,6 @@ interface NavigationItemProps {
   icon: JSX.Element;
   label: string;
   href: string;
-  className?: string;
 }
 
 const NavigationItem: Component<NavigationItemProps> = (props) => {

@@ -13,7 +13,8 @@ import {
   type AnalysisRequest,
   type BoardAnalysis,
 } from "./analysis";
-import { chooseCard, type PlayChoice, type PlayRequest } from "./bot-play";
+import { chooseCard, type PlayRequest } from "./bot-play";
+import type { Card } from "./cards";
 import { getSolver } from "./dds-solver";
 
 export type WorkerRequest =
@@ -23,7 +24,7 @@ export type WorkerRequest =
 
 export type WorkerResponse =
   | { id: number; ok: true; kind: "warmup"; result: null }
-  | { id: number; ok: true; kind: "play"; result: PlayChoice }
+  | { id: number; ok: true; kind: "play"; result: Card }
   | { id: number; ok: true; kind: "analyse"; result: BoardAnalysis }
   | { id: number; ok: false; error: string };
 

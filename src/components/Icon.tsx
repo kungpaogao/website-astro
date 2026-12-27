@@ -30,10 +30,6 @@ const Icon: Component<IconProps> = (props) => {
       return <ProjectIcon {...props} />;
     case "about":
       return <AboutIcon {...props} />;
-    case "menu":
-      return <MenuIcon {...props} />;
-    case "close":
-      return <CloseIcon {...props} />;
   }
 };
 
@@ -81,27 +77,6 @@ const AboutIcon: Component<IconProps> = (props) => {
       <title>about icon</title>
       <circle cx="128" cy="96" r="64" fill="none"></circle>
       <path d="M31,216a112,112,0,0,1,194,0" fill="none"></path>
-    </Svg>
-  );
-};
-
-const MenuIcon: Component<IconProps> = (props) => {
-  return (
-    <Svg {...props}>
-      <title>menu icon</title>
-      <line x1="40" y1="128" x2="216" y2="128"></line>
-      <line x1="40" y1="64" x2="216" y2="64"></line>
-      <line x1="40" y1="192" x2="216" y2="192"></line>
-    </Svg>
-  );
-};
-
-const CloseIcon: Component<IconProps> = (props) => {
-  return (
-    <Svg {...props}>
-      <title>close icon</title>
-      <line x1="200" y1="56" x2="56" y2="200"></line>
-      <line x1="200" y1="200" x2="56" y2="56"></line>
     </Svg>
   );
 };

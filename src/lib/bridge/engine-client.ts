@@ -3,7 +3,8 @@
  */
 
 import type { AnalysisRequest, BoardAnalysis } from "./analysis";
-import type { PlayChoice, PlayRequest } from "./bot-play";
+import type { PlayRequest } from "./bot-play";
+import type { Card } from "./cards";
 import type { WorkerRequest, WorkerResponse } from "./dds.worker";
 
 interface Resolver {
@@ -53,8 +54,8 @@ export class BridgeEngine {
     return this.#send<null>((id) => ({ id, kind: "warmup" }));
   }
 
-  choosePlay(payload: PlayRequest): Promise<PlayChoice> {
-    return this.#send<PlayChoice>((id) => ({ id, kind: "play", payload }));
+  choosePlay(payload: PlayRequest): Promise<Card> {
+    return this.#send<Card>((id) => ({ id, kind: "play", payload }));
   }
 
   analyse(payload: AnalysisRequest): Promise<BoardAnalysis> {

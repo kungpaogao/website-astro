@@ -141,11 +141,6 @@ export function isLegalCall(auction: Auction, call: Call): boolean {
   }
 }
 
-export function legalCalls(auction: Auction): Call[] {
-  const calls: Call[] = [PASS, DOUBLE, REDOUBLE, ...ALL_BIDS];
-  return calls.filter((call) => isLegalCall(auction, call));
-}
-
 export function makeCall(auction: Auction, call: Call): Auction {
   if (!isLegalCall(auction, call)) {
     throw new Error(`Illegal call: ${callToString(call)}`);
@@ -222,17 +217,4 @@ export function auctionResult(auction: Auction): Contract | undefined {
     declarer,
     doubled: doubleState(auction),
   };
-}
-
-/** Groups the auction into rows of four starting from the dealer, for display. */
-export function auctionRows(auction: Auction): (Call | undefined)[][] {
-  const rows: (Call | undefined)[][] = [];
-  const leadingBlanks = auction.dealer;
-  const cells: (Call | undefined)[] = Array<Call | undefined>(
-    leadingBlanks,
-  ).fill(undefined);
-  for (const entry of auction.entries) cells.push(entry.call);
-  while (cells.length % 4 !== 0 || cells.length === 0) cells.push(undefined);
-  for (let i = 0; i < cells.length; i += 4) rows.push(cells.slice(i, i + 4));
-  return rows;
 }

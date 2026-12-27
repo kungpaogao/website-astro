@@ -131,8 +131,8 @@ describe("full board played by robots", () => {
         });
 
         const choice = chooseCard(dds, request, random);
-        expect(legalPlays(state, seat)).toContain(choice.card);
-        state = playCard(state, choice.card);
+        expect(legalPlays(state, seat)).toContain(choice);
+        state = playCard(state, choice);
       }
 
       expect(state.declarerTricks + state.defenderTricks).toBe(13);

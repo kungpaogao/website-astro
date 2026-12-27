@@ -19,7 +19,6 @@ import {
   cardSuit,
   cardToPbn,
   makeCard,
-  nextSeat,
   Seat,
   Strain,
   type Card,
@@ -150,9 +149,4 @@ export function analysePlay(
     { cards: trace.map(cardToPbn).join("") },
   );
   return solved.tricks;
-}
-
-/** Declarer is the opening leader's right hand opponent. */
-export function declarerFromLeader(leader: Seat): Seat {
-  return nextSeat(leader, 3);
 }

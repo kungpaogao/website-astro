@@ -55,12 +55,6 @@ export async function downloadPostsAsMdx(collection: "projects" | "blog") {
         },
       ],
     },
-    sorts: [
-      {
-        property: "published",
-        direction: "descending",
-      },
-    ],
   });
 
   return Promise.all(

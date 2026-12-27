@@ -30,13 +30,7 @@ import {
   sunColor,
   type SunBasis,
 } from "./sun";
-import {
-  CANOPY_TOP,
-  CROWN_REACH,
-  FLOATS_PER_ITEM,
-  growTree,
-  type TreeModel,
-} from "./tree";
+import { CANOPY_TOP, CROWN_REACH, growTree, type TreeModel } from "./tree";
 import { dot, type Vec3 } from "./vec";
 
 export interface Scene {
@@ -139,8 +133,6 @@ export class DappleRenderer {
     });
     if (!gl) throw new Error("WebGL 2 is not available");
     this.gl = gl;
-    gl.disable(gl.DEPTH_TEST);
-    gl.bindVertexArray(gl.createVertexArray());
 
     this.leaf = this.link(LEAF_VERTEX, LEAF_FRAGMENT);
     this.wood = this.link(WOOD_VERTEX, WOOD_FRAGMENT);
@@ -175,7 +167,6 @@ export class DappleRenderer {
       this.slices = { textures, framebuffer: this.framebuffer(textures) };
     }
     this.quality = quality;
-    this.lightSize = [0, 0];
   }
 
   /** `width` and `height` are in CSS pixels. */
@@ -520,7 +511,6 @@ export class DappleRenderer {
       gl.TEXTURE_MIN_FILTER,
       levels > 1 ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR,
     );
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     return texture;
@@ -589,7 +579,6 @@ export class DappleRenderer {
         pixels[i] = byte((at(x + 1, y) - at(x - 1, y)) * 2.2);
         pixels[i + 1] = byte((at(x, y + 1) - at(x, y - 1)) * 2.2);
         pixels[i + 2] = byte(tone[y * size + x] * 1.4);
-        pixels[i + 3] = 255;
       }
     }
 

@@ -39,7 +39,6 @@ export const STRAINS: Strain[] = [...SUITS, Strain.NoTrump];
 export const SEATS: Seat[] = [Seat.North, Seat.East, Seat.South, Seat.West];
 
 export const SUIT_LETTERS = ["S", "H", "D", "C"] as const;
-export const STRAIN_LETTERS = ["S", "H", "D", "C", "N"] as const;
 export const SUIT_SYMBOLS = ["♠", "♥", "♦", "♣"] as const;
 export const STRAIN_SYMBOLS = [...SUIT_SYMBOLS, "NT"] as const;
 export const SEAT_LETTERS = ["N", "E", "S", "W"] as const;

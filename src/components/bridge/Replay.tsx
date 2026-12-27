@@ -15,7 +15,6 @@ import {
   createEffect,
   createMemo,
   createSignal,
-  on,
   onCleanup,
   Show,
   type Component,
@@ -36,7 +35,6 @@ import {
   replayTrace,
   trickWinner,
   trumpSuit,
-  type PlayState,
 } from "../../lib/bridge/play";
 import type { PlayNote } from "../../lib/bridge/analysis";
 import { CardFace, HandText, suitColor } from "./parts";
@@ -119,20 +117,7 @@ export const Replay: Component<{
     }
   });
   const last = () => states().length - 1;
-  const state = (): PlayState => states()[Math.min(ply(), last())];
-
-  // A new board arrives as new props rather than a new component, so the
-  // position has to be rewound explicitly.
-  createEffect(
-    on(
-      () => props.trace,
-      () => {
-        setPly(0);
-        setRunning(false);
-      },
-      { defer: true },
-    ),
-  );
+  const state = () => states()[Math.min(ply(), last())];
 
   const step = (to: number) => setPly(Math.max(0, Math.min(last(), to)));
 

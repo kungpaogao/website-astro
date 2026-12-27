@@ -13,7 +13,7 @@ import {
   type Seat,
   type Suit,
 } from "./cards";
-import { removeCard, type Hands } from "./deal";
+import type { Hands } from "./deal";
 import type { Contract } from "./auction";
 
 export interface Trick {
@@ -145,7 +145,7 @@ export function playCard(state: PlayState, card: Card): PlayState {
   }
 
   const hands = state.hands.map((cards, index) =>
-    index === seat ? removeCard(cards, card) : [...cards],
+    index === seat ? cards.filter((held) => held !== card) : [...cards],
   );
   const cards = [...state.current.cards, card];
 

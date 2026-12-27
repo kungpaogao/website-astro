@@ -318,7 +318,6 @@ const BridgeGame: Component = () => {
   async function beginPlay(mine: number, finished: Auction) {
     const found = auctionResult(finished);
     if (!found) {
-      setStatus("Passed out.");
       await reviewBoard(mine, undefined);
       return;
     }
@@ -362,7 +361,7 @@ const BridgeGame: Component = () => {
 
       let card: Card;
       try {
-        card = (await engine()!.choosePlay(request)).card;
+        card = await engine()!.choosePlay(request);
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : String(cause));
         return;

@@ -10,7 +10,6 @@ import {
   shape,
   Suit,
   SUITS,
-  SUIT_SYMBOLS,
   type Card,
 } from "./cards";
 
@@ -21,14 +20,10 @@ export interface HandEvaluation {
   /** High card points plus one for each card over four in a suit. */
   withLength: number;
   balanced: boolean;
-  /** 4333, 4432 or 5332 with no five card major — the classic notrump shapes. */
-  semiBalanced: boolean;
-  longestSuit: Suit;
   /** Suits of at least five cards, longest first. */
   longSuits: Suit[];
   /** Four card or longer majors. */
   majors: Suit[];
-  shapeLabel: string;
 }
 
 export function isMajor(suit: Suit): boolean {
@@ -69,21 +64,13 @@ export function evaluateHand(cards: readonly Card[]): HandEvaluation {
     (a, b) => lengths[b] - lengths[a] || a - b,
   );
 
-  let longestSuit: Suit = Suit.Spades;
-  for (const suit of SUITS) {
-    if (lengths[suit] > lengths[longestSuit]) longestSuit = suit;
-  }
-
   return {
     hcp,
     lengths,
     withLength: hcp + lengthPoints(lengths),
     balanced,
-    semiBalanced: balanced && sorted[0] <= 5,
-    longestSuit,
     longSuits,
     majors: SUITS.filter((suit) => isMajor(suit) && lengths[suit] >= 4),
-    shapeLabel: sorted.join("-"),
   };
 }
 
@@ -106,11 +93,4 @@ export function hasStopper(cards: readonly Card[], suit: Suit): boolean {
   if (ranks.includes(12) && ranks.length >= 3) return true;
   if (ranks.includes(11) && ranks.length >= 4) return true;
   return false;
-}
-
-export function describeHand(evaluation: HandEvaluation): string {
-  const lengths = SUITS.map(
-    (suit) => `${SUIT_SYMBOLS[suit]}${evaluation.lengths[suit]}`,
-  ).join(" ");
-  return `${evaluation.hcp} HCP, ${lengths}`;
 }
