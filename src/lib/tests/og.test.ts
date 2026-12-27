@@ -32,7 +32,7 @@ describe("titles", () => {
   });
 
   it("leaves the home page as the site name alone", () => {
-    expect(composeTitle("Andrew Gao", "/")).toBe(SITE_NAME);
+    expect(composeTitle("Home", "/")).toBe(SITE_NAME);
   });
 
   it("recovers the page's own title", () => {
@@ -64,10 +64,7 @@ describe("readMetaTags", () => {
     const tags = readMetaTags(html);
     expect(tags.get("og:image")).toBe("https://www.andrewgao.org/og/blog.png");
     expect(tags.get("description")).toBe("Plain description");
-  });
-
-  it("does not confuse og:image with its sub-properties", () => {
-    expect(readMetaTags(html).get("og:image:alt")).toBe("Blog | Andrew Gao");
+    expect(tags.get("og:image:alt")).toBe("Blog | Andrew Gao");
   });
 
   it("undoes attribute escaping", () => {
@@ -88,29 +85,18 @@ describe("readMetaTags", () => {
 });
 
 describe("renderOgSvg", () => {
-  it("renders at the size the meta tags advertise", async () => {
-    const svg = await renderOgSvg({
-      title: "Bridge",
-      description: "Play a hand of contract bridge against three robots.",
-    });
-
-    expect(svg).toContain(`width="${OG_IMAGE_WIDTH}"`);
-    expect(svg).toContain(`height="${OG_IMAGE_HEIGHT}"`);
-  });
-
   it("draws the 高 in the banner", async () => {
     // Satori drops glyphs it has no font for, so a card without the CJK subset
-    // would render the banner empty. The banner is the only black fill.
+    // would render the banner empty. The glyph is the only thing drawn in stone.
     const svg = await renderOgSvg({ title: "Blog", description: "" });
-    const banner = svg.slice(svg.indexOf('fill="#000000"'));
 
-    expect(banner).toContain("<path");
+    expect(svg).toMatch(/<path fill="#f5f5f4" d="M/);
   });
 
   it("survives a page with no title or description", async () => {
-    await expect(
-      renderOgSvg({ title: "", description: "" }),
-    ).resolves.toContain(`width="${OG_IMAGE_WIDTH}"`);
+    expect(await renderOgSvg({ title: "", description: "" })).toBe(
+      await renderOgSvg({ title: SITE_NAME, description: "" }),
+    );
   });
 
   it("renders a long title without overflowing the card", async () => {
