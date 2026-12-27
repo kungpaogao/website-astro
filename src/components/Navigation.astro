@@ -38,6 +38,8 @@ const routes = pages.map((page) => ({
 }));
 
 const { isFixed } = Astro.props as Props;
+// A production build serves pages with a trailing slash; the Notion paths have none.
+const currentPath = Astro.url.pathname.replace(/\/$/, "");
 ---
 
 <header
@@ -59,7 +61,7 @@ const { isFixed } = Astro.props as Props;
       routes.map((route) => (
         <li
           class={clsx(
-            route.path === Astro.url.pathname && "underline",
+            route.path === currentPath && "underline",
             "hover:underline",
           )}
         >
