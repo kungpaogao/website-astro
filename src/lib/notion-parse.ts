@@ -349,7 +349,7 @@ export function parseProperty(property: PagePropertyResponse): string {
     case "created_time":
       return property.created_time;
     case "date":
-      return property.date.start;
+      return property.date?.start ?? "";
     case "multi_select":
       return property.multi_select.map((select) => select.name).join(",");
     case "formula":
