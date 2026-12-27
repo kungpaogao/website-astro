@@ -283,9 +283,7 @@ function biddingSummary(
   combinedHcp: number,
   closing: { seat: Seat; call: Call } | undefined,
 ): string {
-  const parText = par.contracts.length
-    ? `Par on this board is ${par.contracts.join(" or ")} for ${par.score >= 0 ? "+" : ""}${par.score} to North-South.`
-    : "";
+  const parText = `Par on this board is ${par.contracts.join(" or ")} for ${par.score >= 0 ? "+" : ""}${par.score} to North-South.`;
 
   if (!contract) {
     if (best) {
@@ -322,10 +320,8 @@ function biddingSummary(
   // "the better spot" would imply a mistake that the notes below then deny.
   // Name what actually closed the auction instead — usually partner — and let
   // the combined point count explain the rest.
-  if (notes.length > 0 && notes.every((note) => note.agreed)) {
-    const closedBy = closing
-      ? `${closing.seat === seat ? "your own" : "partner's"} ${callToString(closing.call)} ended the auction`
-      : `the auction ended`;
+  if (notes.every((note) => note.agreed)) {
+    const closedBy = `${closing.seat === seat ? "your own" : "partner's"} ${callToString(closing.call)} ended the auction`;
     return `You played ${reached}, and every call of yours was standard. ${target} is cold with all four hands face up — ${worth} — but ${closedBy} with ${combinedHcp} HCP between the two of you. ${parText}`;
   }
 

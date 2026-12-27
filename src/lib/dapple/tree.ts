@@ -63,7 +63,6 @@ interface Flex {
 /** Radius of the crown at a height, widest a little below its middle. */
 function crownRadius(y: number): number {
   const t = (y - CROWN_BASE) / (TREE_HEIGHT - CROWN_BASE);
-  if (t <= 0 || t >= 1) return 0.3;
   return 4.9 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.8)), 0.6);
 }
 
@@ -270,7 +269,6 @@ export function growTree(seed: number): TreeModel {
 
   const trunkAt = (y: number): Vec3 => {
     const index = trunkPoints.findIndex((point) => point[1] > y);
-    if (index <= 0) return trunkPoints[trunkPoints.length - 1];
     const a = trunkPoints[index - 1];
     const b = trunkPoints[index];
     return add(a, add(b, a, -1), (y - a[1]) / (b[1] - a[1]));

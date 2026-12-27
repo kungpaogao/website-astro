@@ -100,16 +100,13 @@ const DoubleDummyTable: Component<{ analysis: BoardAnalysis }> = (props) => (
   </div>
 );
 
-const AllHands: Component<{ hands: Hands; declarer?: Seat }> = (props) => (
+const AllHands: Component<{ hands: Hands }> = (props) => (
   <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
     <For each={SEATS}>
       {(seat) => (
         <div>
           <div class="mb-1 text-xs font-medium tracking-wider text-stone-500 uppercase">
             {SEAT_NAMES[seat]}
-            <Show when={props.declarer === seat}>
-              <span class="ml-1 text-stone-400">(declarer)</span>
-            </Show>
           </div>
           <HandText cards={props.hands[seat]} />
         </div>
@@ -122,9 +119,7 @@ export const Review: Component<{
   analysis: BoardAnalysis;
   hands: Hands;
   seat: Seat;
-  /** The whole board, which is what the replay walks through. */
-  record?: BoardRecord;
-  /** Link that reopens this exact board, deal, auction and play included. */
+  record: BoardRecord;
   shareUrl?: string;
   /** How this board got here: dealt at the table, opened from a link, or revisited. */
   origin: "dealt" | "link" | "history";
@@ -139,20 +134,11 @@ export const Review: Component<{
   const bidding = () => props.analysis.bidding;
   const play = () => props.analysis.play;
   const contract = () => props.analysis.contract;
-  const replayable = () => {
-    const record = props.record;
-    const current = contract();
-    return record && current && record.trace.length > 0
-      ? { record, contract: current }
-      : undefined;
-  };
   const [copyState, setCopyState] = createSignal<"idle" | "copied" | "failed">(
     "idle",
   );
 
-  async function copyLink() {
-    const url = props.shareUrl;
-    if (!url) return;
+  async function copyLink(url: string) {
     try {
       await navigator.clipboard.writeText(url);
       setCopyState("copied");
@@ -244,13 +230,9 @@ export const Review: Component<{
       </Section>
 
       <Section title="The auction">
-        <Show when={props.record}>
-          {(record) => (
-            <div class="mb-3 max-w-xs">
-              <AuctionTable auction={record().auction} />
-            </div>
-          )}
-        </Show>
+        <div class="mb-3 max-w-xs">
+          <AuctionTable auction={props.record.auction} />
+        </div>
 
         <p class="text-stone-700">{bidding().summary}</p>
 
@@ -278,32 +260,30 @@ export const Review: Component<{
           )}
         </Show>
 
-        <Show when={bidding().notes.length > 0}>
-          <ul class="mt-3 flex flex-col gap-3">
-            <For each={bidding().notes}>
-              {(note) => (
-                <li class="text-sm">
-                  <div class="flex items-baseline gap-2">
-                    <span class="font-medium text-stone-900">
-                      You bid {callToString(note.call)}
+        <ul class="mt-3 flex flex-col gap-3">
+          <For each={bidding().notes}>
+            {(note) => (
+              <li class="text-sm">
+                <div class="flex items-baseline gap-2">
+                  <span class="font-medium text-stone-900">
+                    You bid {callToString(note.call)}
+                  </span>
+                  <Show
+                    when={!note.agreed}
+                    fallback={
+                      <span class="text-xs text-emerald-700">standard</span>
+                    }
+                  >
+                    <span class="text-xs text-amber-700">
+                      standard bid: {callToString(note.suggested)}
                     </span>
-                    <Show
-                      when={!note.agreed}
-                      fallback={
-                        <span class="text-xs text-emerald-700">standard</span>
-                      }
-                    >
-                      <span class="text-xs text-amber-700">
-                        standard bid: {callToString(note.suggested)}
-                      </span>
-                    </Show>
-                  </div>
-                  <p class="mt-0.5 text-stone-600">{note.reason}</p>
-                </li>
-              )}
-            </For>
-          </ul>
-        </Show>
+                  </Show>
+                </div>
+                <p class="mt-0.5 text-stone-600">{note.reason}</p>
+              </li>
+            )}
+          </For>
+        </ul>
       </Section>
 
       <Section title="The play">
@@ -341,17 +321,17 @@ export const Review: Component<{
       </Section>
 
       <Show
-        when={replayable()}
+        when={contract()}
         fallback={
           <Section title="The deal">
-            <AllHands hands={props.hands} declarer={contract()?.declarer} />
+            <AllHands hands={props.hands} />
             <p class="mt-3 text-xs text-stone-500">
               You sat {SEAT_NAMES[props.seat]}.
             </p>
           </Section>
         }
       >
-        {(board) => (
+        {(contract) => (
           <Section title="Replay the board">
             <p class="mb-3 text-sm text-stone-600">
               All four hands are face up. Step through the cards to see how the
@@ -359,9 +339,9 @@ export const Review: Component<{
               a card, it appears as that card is played.
             </p>
             <Replay
-              hands={board().record.hands}
-              contract={board().contract}
-              trace={board().record.trace}
+              hands={props.record.hands}
+              contract={contract()}
+              trace={props.record.trace}
               seat={props.seat}
               notes={play().notes}
             />
@@ -392,7 +372,7 @@ export const Review: Component<{
               />
               <button
                 type="button"
-                onClick={() => void copyLink()}
+                onClick={() => void copyLink(url())}
                 class="border border-stone-300 bg-white px-4 py-2 text-sm text-stone-700 transition hover:border-stone-800"
               >
                 {copyState() === "copied"

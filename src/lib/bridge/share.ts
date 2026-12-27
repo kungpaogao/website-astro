@@ -38,7 +38,6 @@ import { FULL_DECK, SEATS, sortHand, type Card, type Seat } from "./cards";
 import type { Hands, Vulnerability } from "./deal";
 import {
   createPlayState,
-  isPlayComplete,
   legalPlays,
   playCard,
   seatToPlay,
@@ -194,12 +193,10 @@ export function encodeBoard(record: BoardRecord): string {
   writer.write(record.trace.length, 6);
   if (record.trace.length > 0) {
     const contract = auctionResult(record.auction);
-    if (!contract) throw new Error("Cards were played without a contract");
     let state = createPlayState(contract, record.hands);
     for (const card of record.trace) {
       const options = orderedLegalPlays(state);
       const index = options.indexOf(card);
-      if (index < 0) throw new Error("Trace contains an illegal card");
       writer.write(index, bitsFor(options.length));
       state = playCard(state, card);
     }
@@ -242,8 +239,6 @@ export function decodeBoard(code: string): BoardRecord {
     if (!contract) throw new Error("Board code plays cards without a contract");
     let state = createPlayState(contract, sorted);
     for (let i = 0; i < played; i += 1) {
-      if (isPlayComplete(state))
-        throw new Error("Board code plays too many cards");
       const options = orderedLegalPlays(state);
       const card = options[reader.read(bitsFor(options.length))];
       if (card === undefined) throw new Error("Board code has an illegal card");

@@ -44,11 +44,6 @@ export default function ogImages(): AstroIntegration {
       },
 
       "astro:build:done": async ({ dir, pages, logger }) => {
-        if (!config.site) {
-          logger.warn("No `site` configured, skipping social preview images");
-          return;
-        }
-
         let generated = 0;
 
         for (const { pathname } of pages) {

@@ -66,7 +66,9 @@ const Map: Component<MapProps> = ({ places }) => {
       onClickMap();
     });
     map.on("zoomend", () => {
-      updateMarkerVisibility(pinMarkerGroup, dotMarkerGroup);
+      const isZoomedIn = map.getZoom() >= MIN_ZOOM_PINS;
+      map.removeLayer(isZoomedIn ? dotMarkerGroup : pinMarkerGroup);
+      map.addLayer(isZoomedIn ? pinMarkerGroup : dotMarkerGroup);
     });
 
     const pinMarkerGroup = L.layerGroup().addTo(map);
@@ -118,30 +120,6 @@ const Map: Component<MapProps> = ({ places }) => {
 
     setMap(map);
   });
-
-  function updateMarkerVisibility(
-    pinMarkerGroup: L.LayerGroup,
-    dotMarkerGroup: L.LayerGroup,
-  ) {
-    const currentMap = map();
-    if (!currentMap) return;
-    const zoom = currentMap.getZoom();
-    if (zoom < MIN_ZOOM_PINS) {
-      if (currentMap.hasLayer(pinMarkerGroup)) {
-        pinMarkerGroup.remove();
-      }
-      if (!currentMap.hasLayer(dotMarkerGroup)) {
-        dotMarkerGroup.addTo(currentMap);
-      }
-    } else {
-      if (!currentMap.hasLayer(pinMarkerGroup)) {
-        pinMarkerGroup.addTo(currentMap);
-      }
-      if (currentMap.hasLayer(dotMarkerGroup)) {
-        dotMarkerGroup.remove();
-      }
-    }
-  }
 
   function onClickMarker(place: Place) {
     setSelectedPlace(place);
