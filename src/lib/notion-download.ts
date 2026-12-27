@@ -9,7 +9,7 @@ import { EOL } from "./constants";
 import { getPageProperties } from "./notion-cms-page";
 import { isNotionConfigured, warnNotionNotConfigured } from "./notion-client";
 
-function pagePropertiesToFrontmatter(
+export function pagePropertiesToFrontmatter(
   pageProperties: any,
   lastEditedTime?: string
 ) {
@@ -17,7 +17,7 @@ function pagePropertiesToFrontmatter(
     EOL,
     lastEditedTime ? `lastEditedTime: '${lastEditedTime}'${EOL}` : "",
     ...Object.keys(pageProperties).map(
-      (key) => `${key}: '${pageProperties[key]}'${EOL}`
+      (key) => `${key}: ${JSON.stringify(String(pageProperties[key]))}${EOL}`
     ),
     "---",
     EOL
