@@ -258,6 +258,8 @@ export function parse(
           <p>This browser doesn't support embedded PDFs.</p>
         </object>
       `.concat(EOL);
+    case "file":
+      return "";
     case "audio":
       return html`
         <audio controls src="${block.audio[block.audio.type].url}">
@@ -297,6 +299,15 @@ export function parse(
         ${cellStrings.join("")}
       </tr>`;
 
+    case "breadcrumb":
+    case "column_list":
+    case "column":
+    case "link_to_page":
+    case "template":
+    case "synced_block":
+    case "child_page":
+    case "child_database":
+    case "unsupported":
     default:
       return "";
   }
