@@ -10,8 +10,7 @@
     "start": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "test": "vitest",
-    "coverage": "vitest run --coverage"
+    "test": "vitest"
   },
   "devDependencies": {
     "@astrojs/solid-js": "^6.0.0",
