@@ -1,6 +1,5 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
-@import "./animations.css";
 @import "./prose.css";
 @import "./fonts.css";
 
@@ -21,13 +20,4 @@ html {
 input[type="checkbox"]:disabled.task-list-item-checkbox {
   margin-left: -1.5rem;
   margin-right: 0.75rem;
-}
-
-/* handling visibility when javascript is disabled */
-#nav-menu-state:target ~ #nav-menu-container .nav-menu-open {
-  display: none;
-}
-
-#nav-menu-state:target ~ #nav-menu-container .nav-menu-close {
-  display: block;
 }

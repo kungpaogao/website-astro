@@ -3,7 +3,6 @@ import { nextSeat, SEATS, STRAINS, type Seat } from "../bridge/cards";
 import { dealHands, handsFromStrings } from "../bridge/deal";
 import {
   analysePlay,
-  declarerFromLeader,
   doubleDummyTable,
   getSolver,
   solvePosition,
@@ -80,7 +79,7 @@ describe("dds conventions", () => {
 
       for (const strain of STRAINS) {
         for (const leader of SEATS) {
-          const declarer = declarerFromLeader(leader as Seat);
+          const declarer = nextSeat(leader, 3);
           const tricks = analysePlay(dds, hands, strain, leader as Seat, [
             hands[leader][0],
           ]);

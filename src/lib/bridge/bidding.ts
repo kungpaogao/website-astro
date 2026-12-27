@@ -385,9 +385,6 @@ function openingSuit(hand: HandEvaluation): Suit {
   if (majors.length > 0) return majors[0];
   const minors = hand.longSuits.filter(isMinor);
   if (minors.length > 0) return minors[0];
-  const fourMajors = hand.majors;
-  if (hand.lengths[Suit.Spades] >= 5) return Suit.Spades;
-  if (fourMajors.length === 0 || hand.hcp >= 12) return betterMinor(hand);
   return betterMinor(hand);
 }
 

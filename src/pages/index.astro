@@ -3,7 +3,7 @@ import Layout from "../layouts/Layout.astro";
 import { getBlock } from "../lib/notion-cms";
 import { getPageProperties } from "../lib/notion-cms-page";
 import { parseBlocks } from "../lib/notion-parse";
-import { marked } from "../lib/marked";
+import { marked } from "marked";
 
 const homePageId = import.meta.env.NOTION_PAGE_ID_HOME;
 

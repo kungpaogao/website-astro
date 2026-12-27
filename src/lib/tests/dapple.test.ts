@@ -164,7 +164,7 @@ describe("tree", () => {
   });
 
   it("splits its leaves and wood into consecutive runs", () => {
-    for (const { chunks, leafCount, woodCount } of trees) {
+    for (const { chunks, leaves, wood: segments } of trees) {
       let leaf = 0;
       let wood = 0;
       for (const chunk of chunks) {
@@ -173,8 +173,8 @@ describe("tree", () => {
         leaf += chunk.leafCount;
         wood += chunk.woodCount;
       }
-      expect(leaf).toBe(leafCount);
-      expect(wood).toBe(woodCount);
+      expect(leaf).toBe(leaves.length / FLOATS_PER_ITEM);
+      expect(wood).toBe(segments.length / FLOATS_PER_ITEM);
     }
   });
 

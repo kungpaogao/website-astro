@@ -21,7 +21,6 @@ import {
 } from "../../lib/bridge/cards";
 import {
   ALL_BIDS,
-  BIDDING_ORDER,
   callToString,
   DOUBLE,
   isLegalCall,

@@ -11,13 +11,11 @@ import {
   cardSuit,
   cardRank,
   FULL_DECK,
-  makeCard,
   nextSeat,
   rankLetter,
   SEAT_LETTERS,
   SEATS,
   Seat,
-  Suit,
   SUITS,
   sortHand,
   type Card,
@@ -174,16 +172,6 @@ export function handsFromPbn(pbn: string): Hands {
   });
 
   return hands.map(sortHand);
-}
-
-export function cardsInSuit(cards: readonly Card[], suit: Suit): Card[] {
-  return cards.filter((card) => cardSuit(card) === suit);
-}
-
-export function removeCard(cards: readonly Card[], card: Card): Card[] {
-  const index = cards.indexOf(card);
-  if (index < 0) throw new Error(`Card not held: ${card}`);
-  return [...cards.slice(0, index), ...cards.slice(index + 1)];
 }
 
 /** Builds a deal from four hand strings written as `spades.hearts.diamonds.clubs`. */

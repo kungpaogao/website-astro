@@ -41,7 +41,6 @@ import type { Auction } from "./auction";
  * the hidden hands are simply not in the message.
  */
 export interface PlayRequest {
-  seat: Seat;
   contract: Contract;
   /** Cards the robot can see, by seat. Hidden seats are empty. */
   visible: Card[][];
@@ -55,11 +54,9 @@ export interface PlayRequest {
   leader: Seat;
   currentTrick: Card[];
   legal: Card[];
-  samples: number;
 }
 
 function sampleCount(poolSize: number): number {
-  if (poolSize === 0) return 1;
   if (poolSize > 26) return 10;
   if (poolSize > 13) return 16;
   return 24;
@@ -101,7 +98,6 @@ export function buildPlayRequest(
   );
 
   return {
-    seat,
     contract: state.contract,
     visible,
     pool,
@@ -112,7 +108,6 @@ export function buildPlayRequest(
     leader: state.current.leader,
     currentTrick: [...state.current.cards],
     legal: legalPlays(state, seat),
-    samples: sampleCount(pool.length),
   };
 }
 
@@ -138,24 +133,13 @@ function pickAmongEqual(candidates: Card[], leading: boolean): Card {
   return top;
 }
 
-export interface PlayChoice {
-  card: Card;
-  /** Average double dummy tricks for the robot's side, across the samples. */
-  expectedTricks: number;
-  /** How many deals the robot actually managed to construct. */
-  samples: number;
-}
-
-/** Runs the robot. Always returns one of the legal cards. */
 export function chooseCard(
   dds: Dds,
   request: PlayRequest,
   random: RandomSource = Math.random,
-): PlayChoice {
+): Card {
   const legal = request.legal;
-  if (legal.length === 0) throw new Error("No legal plays");
-  if (legal.length === 1)
-    return { card: legal[0], expectedTricks: 0, samples: 0 };
+  if (legal.length === 1) return legal[0];
 
   const unseen = SEATS.filter(
     (seat) => request.visible[seat].length === 0 && request.handSizes[seat] > 0,
@@ -174,12 +158,11 @@ export function chooseCard(
 
   const deals = sampleDeals(
     { known: request.visible, unseen, pool: request.pool, constraints },
-    Math.max(1, request.samples),
+    sampleCount(request.pool.length),
     random,
   );
 
   const totals = new Map<Card, number>();
-  let solved = 0;
 
   for (const hands of deals) {
     let scores;
@@ -193,20 +176,14 @@ export function chooseCard(
     } catch {
       continue;
     }
-    solved += 1;
     for (const { card, tricks } of scores) {
-      if (!legal.includes(card)) continue;
       totals.set(card, (totals.get(card) ?? 0) + tricks);
     }
   }
 
-  if (solved === 0 || totals.size === 0) {
+  if (totals.size === 0) {
     // The solver was unusable for this position; fall back to a legal card.
-    return {
-      card: pickAmongEqual([...legal], request.currentTrick.length === 0),
-      expectedTricks: 0,
-      samples: 0,
-    };
+    return pickAmongEqual([...legal], request.currentTrick.length === 0);
   }
 
   const best = Math.max(...totals.values());
@@ -214,9 +191,5 @@ export function chooseCard(
     .filter(([, total]) => total === best)
     .map(([card]) => card);
 
-  return {
-    card: pickAmongEqual(tied, request.currentTrick.length === 0),
-    expectedTricks: best / solved,
-    samples: solved,
-  };
+  return pickAmongEqual(tied, request.currentTrick.length === 0);
 }

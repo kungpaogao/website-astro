@@ -40,8 +40,6 @@ export interface TreeModel {
    * limb and twig flex at the end.
    */
   wood: Float32Array;
-  leafCount: number;
-  woodCount: number;
   /** In drawing order. Each owns one consecutive run of leaves and of wood. */
   chunks: Chunk[];
 }
@@ -411,8 +409,6 @@ function pack(groups: Growth[], random: Random): TreeModel {
   return {
     leaves: new Float32Array(leaves.flat()),
     wood: new Float32Array(wood.flat()),
-    leafCount: leaves.length,
-    woodCount: wood.length,
     chunks,
   };
 }

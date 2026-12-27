@@ -26,14 +26,11 @@ import {
   nextSeat,
   partnerOf,
   SEAT_NAMES,
-  SEATS,
-  STRAIN_SYMBOLS,
   Strain,
   STRAINS,
   Seat,
   SUIT_SYMBOLS,
   type Card,
-  type Suit,
 } from "./cards";
 import {
   isVulnerable,
@@ -58,8 +55,6 @@ import { imps, scoreContract } from "./scoring";
 import { suggestCall } from "./bidding";
 
 export interface BiddingNote {
-  index: number;
-  seat: Seat;
   call: Call;
   /** What the reference bidder would have called with the same cards. */
   suggested: Call;
@@ -77,11 +72,6 @@ export interface BiddingReview {
   notes: BiddingNote[];
   /** Highest scoring contract available to your side, ignoring competition. */
   best?: ContractOption;
-  /** The contract actually reached. */
-  actual?: ContractOption;
-  par: { score: number; contracts: string[] };
-  /** Score difference between the best available contract and the one reached. */
-  costImps: number;
   /** High card points your side held between the two hands. */
   combinedHcp: number;
   /**
@@ -111,7 +101,6 @@ export interface PlayReview {
   totalTricksLost: number;
   /** Declaring side's double dummy trick count after each card played. */
   values: number[];
-  openingLead?: PlayNote;
   summary: string;
 }
 
@@ -221,8 +210,6 @@ function reviewBidding(
         suggestion.call.level === entry.call.level &&
         suggestion.call.strain === entry.call.strain;
       notes.push({
-        index,
-        seat,
         call: entry.call,
         suggested: suggestion.call,
         reason: suggestion.reason,
@@ -268,9 +255,8 @@ function reviewBidding(
     combinedHcp,
     closing,
   );
-  const costImps = best && actual ? imps(best.score - actual.score) : 0;
 
-  return { notes, best, actual, par, costImps, combinedHcp, closing, summary };
+  return { notes, best, combinedHcp, closing, summary };
 }
 
 function biddingSummary(
@@ -497,15 +483,12 @@ function reviewPlay(
     });
   }
 
-  const openingLead =
-    openingLeader === seat ? notes.find((note) => note.ply === 0) : undefined;
-
   const summary =
     totalTricksLost === 0
       ? `Flawless: every card you played held the double dummy value of the hand.`
       : `You gave up ${totalTricksLost} trick${totalTricksLost === 1 ? "" : "s"} across ${notes.length} card${notes.length === 1 ? "" : "s"} compared with perfect play.`;
 
-  return { notes, totalTricksLost, values, openingLead, summary };
+  return { notes, totalTricksLost, values, summary };
 }
 
 // --------------------------------------------------------------------------
@@ -585,7 +568,6 @@ export function analyseBoard(
       declarerTricks,
       makeable,
       score,
-      seat,
       vulnerability,
     ),
   };
@@ -596,12 +578,10 @@ function headlineFor(
   declarerTricks: number,
   makeable: number,
   score: number,
-  seat: Seat,
   vulnerability: Vulnerability,
 ): string {
   if (!contract) return "Passed out — no contract was reached.";
 
-  const ours = isSameSide(contract.declarer, seat);
   const needed = contract.level + 6;
   const result = declarerTricks - needed;
   const outcome =
@@ -618,6 +598,5 @@ function headlineFor(
         ? `though ${makeable} tricks were available`
         : `${declarerTricks - makeable} more than double dummy defense would allow`;
 
-  void ours;
   return `${contractToString(contract)} by ${SEAT_NAMES[contract.declarer]} ${outcome} (${perfect}). Your side scored ${score >= 0 ? "+" : ""}${score}, vulnerability ${VULNERABILITY_NAMES[vulnerability]}.`;
 }

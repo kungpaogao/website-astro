@@ -680,7 +680,7 @@ See [Build-Time Data Fetching](#3-build-time-data-fetching) for the pattern.
 
 ### Converting Markdown to HTML
 
-Import `marked` from `src/lib/marked.ts`, which adds a custom task list renderer.
+Import `marked` from the `marked` package.
 
 ### Adding a New Navigation Item
 

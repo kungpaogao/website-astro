@@ -8,7 +8,7 @@ import {
 } from "solid-js";
 import { render } from "solid-js/web";
 import type { Place } from "../lib/places";
-import { format, set } from "date-fns";
+import { format } from "date-fns";
 
 interface MapProps {
   places: Place[];
@@ -31,7 +31,6 @@ const Popup: Component<{ place: Place }> = ({ place }) => {
 const Map: Component<MapProps> = ({ places }) => {
   const [map, setMap] = createSignal<L.Map | null>(null);
   const [selectedPlace, setSelectedPlace] = createSignal<Place | null>(null);
-  const [viewport, setViewport] = createSignal(null);
   const MIN_ZOOM_PINS = 11;
 
   onMount(() => {
@@ -51,14 +50,10 @@ const Map: Component<MapProps> = ({ places }) => {
       minZoom: 7,
     }).setView([latitude, longitude], MIN_ZOOM_PINS);
 
-    // set map tiles
-    const googleStreetTiles =
-      "http://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}";
     const stadiaTiles =
       "https://tiles.stadiamaps.com/tiles/alidade_bright/{z}/{x}/{y}{r}.png";
     L.tileLayer(stadiaTiles, {
       maxZoom: 20,
-      subdomains: ["mt0", "mt1", "mt2", "mt3"],
     }).addTo(map);
 
     // set map events
