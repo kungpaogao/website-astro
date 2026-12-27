@@ -1,7 +1,5 @@
 # CLAUDE.md - AI Assistant Guide
 
-This document provides comprehensive guidance for AI assistants working with this Astro-based personal website codebase.
-
 ## Project Overview
 
 **Website:** https://www.andrewgao.org/
@@ -10,128 +8,9 @@ This document provides comprehensive guidance for AI assistants working with thi
 **Node Version:** Uses modern ES modules (type: "module")
 **Deployment:** Vercel
 
-### Tech Stack
-
-- **Frontend Framework:** Astro (SSG)
-- **UI Libraries:** Solid.js (interactive components), React (only to support Satori, see [Multi-Framework Strategy](#2-multi-framework-strategy))
-- **Content:** MDX with Notion CMS integration
-- **Styling:** Tailwind CSS 4 (via Vite plugin)
-- **Typography:** Custom variable fonts (Inter, Newsreader)
-- **Maps:** Leaflet with Solid.js wrapper
-- **Testing:** Vitest with coverage support
-- **Build Tools:** Jiti (TypeScript execution), Prettier, Sharp
-
-### Key Features
-
-- Notion-powered CMS for blog posts, projects, and knowledge entries
-- Interactive map visualization of places
-- Dynamic navigation from Notion database
-- Pre-build content synchronization
-- SEO-optimized with sitemap generation
-- Custom MDX content collections
-- Per-page social preview images generated at build time with Satori
-- Playable contract bridge game with double dummy analysis (`/bridge`)
-- Tree shadow simulator with physically correct dappled light (`/dapple`)
-- Minesweeper pattern lessons and generated puzzles (`/mines`)
-
----
-
-## Directory Structure
-
-```
-website-astro/
-├── src/
-│   ├── components/          # UI components (Astro, React, Solid.js)
-│   │   ├── bridge/         # Bridge table UI (Solid.js)
-│   │   ├── dapple/         # Tree shadow canvas and controls (Solid.js)
-│   │   ├── minesweeper/    # Pattern lessons and practice (Solid.js)
-│   │   ├── Navigation.astro # Header navigation (Notion-powered)
-│   │   ├── Navigation.tsx   # Solid.js menu, not imported by any page
-│   │   ├── Head.astro      # SEO meta tags component
-│   │   ├── Map.tsx         # Solid.js Leaflet map
-│   │   ├── Icon.tsx        # Icon library component
-│   │   ├── ReadingEntry.astro # Knowledge entry display
-│   │   └── BottomNavigation.tsx # Mobile navigation
-│   ├── content/            # MDX content collections (auto-generated)
-│   │   ├── blog/           # Blog posts from Notion
-│   │   └── projects/       # Project entries from Notion
-│   ├── layouts/
-│   │   └── Layout.astro    # Main layout wrapper
-│   ├── lib/                # Core utilities and integrations
-│   │   ├── bridge/               # Bridge engine (rules, robots, analysis)
-│   │   ├── dapple/               # Tree shadow simulator (sun, trees, WebGL)
-│   │   ├── minesweeper/          # Puzzle solver, reasoning steps, generator
-│   │   ├── notion-client.ts      # Notion API client singleton
-│   │   ├── notion-cms.ts         # Database/block querying
-│   │   ├── notion-parse.ts       # Notion → Markdown converter
-│   │   ├── notion-cms-page.ts    # Page property retrieval
-│   │   ├── notion-cms-asset.ts   # Media file downloads
-│   │   ├── notion-download.ts    # Pre-build sync script
-│   │   ├── og.ts                 # Social preview paths and titles
-│   │   ├── og-image.ts           # Social preview card (Satori)
-│   │   ├── og-meta.ts            # Meta tag reader for rendered pages
-│   │   ├── satori-fonts.ts       # Fonts for build-time rendering
-│   │   └── tests/               # Vitest test files
-│   ├── integrations/       # Astro build integrations
-│   │   └── og-images.ts    # Writes dist/og/**.png after the build
-│   ├── pages/              # File-based routing
-│   │   ├── index.astro     # Home page
-│   │   ├── blog/           # Blog listing and posts
-│   │   ├── projects/       # Projects listing and pages
-│   │   ├── bridge.astro    # Bridge game against three robots
-│   │   ├── dapple.astro    # Tree shadow simulator
-│   │   ├── mines.astro     # Minesweeper patterns
-│   │   ├── read.astro      # Knowledge/reading log
-│   │   ├── places.astro    # Interactive places map
-│   │   ├── design.astro    # Design/style guide
-│   │   └── 404.astro       # Custom 404 page
-│   ├── styles/             # CSS configuration
-│   │   ├── global.css      # Global imports and utilities
-│   │   ├── prose.css       # Typography overrides
-│   │   ├── fonts.css       # Font theme variables
-│   │   ├── breakpoints.ts  # Tailwind breakpoints as numbers
-│   │   ├── animations.css  # Custom animations
-│   │   └── leaflet.css     # Map library overrides
-│   ├── assets/             # Local image assets
-│   ├── content.config.ts   # Content collections configuration
-│   └── env.d.ts           # TypeScript environment types
-├── scripts/
-│   └── index.ts           # Build-time Notion sync script
-├── public/                # Static assets (fonts, icons, data)
-│   ├── tests/            # Test fixtures
-│   └── places.json       # Google Maps scrape output, not read by the site
-├── astro.config.mjs      # Astro configuration
-├── tsconfig.json         # TypeScript configuration
-├── prettier.config.cjs   # Code formatting rules
-├── vercel.json          # Deployment configuration
-└── package.json         # Dependencies and scripts
-```
-
 ---
 
 ## Development Workflows
-
-### Getting Started
-
-```bash
-# Install dependencies
-pnpm install
-
-# Start development server (syncs Notion content first)
-pnpm dev
-
-# Build for production (syncs Notion content first)
-pnpm build
-
-# Preview production build
-pnpm preview
-
-# Run tests
-pnpm test
-
-# Generate coverage report
-pnpm coverage
-```
 
 ### Pre-Build Hooks
 
@@ -140,12 +19,6 @@ Both `pnpm dev` and `pnpm build` run `jiti scripts/index.ts` first, which:
 2. Syncs project entries from Notion (`NOTION_PROJECTS_DB_ID`)
 3. Downloads assets locally
 4. Generates MDX files with YAML frontmatter in `src/content/`
-
-### Build Output
-
-- **Development:** `astro dev` starts local server on port 4321 (default)
-- **Production:** `astro build` outputs to `dist/` directory
-- **Static:** All pages are statically generated at build time
 
 ---
 
@@ -156,23 +29,6 @@ Both `pnpm dev` and `pnpm build` run `jiti scripts/index.ts` first, which:
 This project uses **Notion databases as a headless CMS**. Content is synced at build time and converted to local MDX files.
 
 The database and page IDs come from environment variables, listed in [Environment Setup](#environment-setup).
-
-#### Database Schema
-
-Both collections use this frontmatter (defined in `src/content.config.ts`):
-
-```typescript
-{
-  lastEditedTime: Date,     // Modification timestamp
-  published: string,        // Publication date
-  description: string,      // SEO description
-  path: string,            // Canonical URL path; the served route is the entry's `id`
-  dates: string,           // Optional date range (projects only)
-  tags: string,            // Comma-separated tags
-  public: string,          // "true" or "false"
-  title: string            // Post/project title
-}
-```
 
 #### Content Sync Process
 
@@ -186,64 +42,17 @@ Both collections use this frontmatter (defined in `src/content.config.ts`):
 
 ### Notion Block Conversion
 
-**Supported Notion Block Types:**
-- Paragraphs, Headings (H1-H3)
-- Bulleted/Numbered/To-do lists
-- Quotes, Code blocks
-- Tables (with headers)
-- Images, Videos, PDFs, Audio
-- Embeds (rendered as links)
-- Callouts (rendered as code blocks), Toggles (nested children do not render correctly)
-
-**Rich Text Annotations:**
-- Bold, Italic, Strikethrough, Underline
-- Inline code
-- Links (internal and external)
-- Colors (converted to Tailwind classes)
-
-**Code Reference:** `src/lib/notion-parse.ts:parseBlocks()`
+Callouts render as code blocks. Nested children of toggles do not render correctly.
 
 ---
 
 ## Architecture Patterns
 
-### 1. Notion-as-CMS Pattern
-
-```
-Notion Databases → Pre-build Sync → Local MDX Files → Astro Build → Static HTML
-```
-
-**Why this approach?**
-- **Performance:** Static generation is faster than runtime API calls
-- **Reliability:** Site works even if Notion API is down
-- **Cost:** No API rate limit concerns in production
-- **Incremental:** Only syncs changed content
-
-### 2. Multi-Framework Strategy
+### Multi-Framework Strategy
 
 - **Astro:** Layouts, routing, static content, and images (`<Image />` from `astro:assets`)
 - **Solid.js:** Interactive components (map, bridge, dapple, minesweeper), loaded with `client:only="solid-js"`
 - **React:** Only supports Satori. The integration's `include` in `astro.config.mjs` covers `satori.tsx` and nothing else
-
-### 3. Build-Time Data Fetching
-
-Pages fetch Notion data at build time:
-
-```astro
----
-// src/pages/index.astro
-import { getBlock } from "../lib/notion-cms";
-import { getPageProperties } from "../lib/notion-cms-page";
-import { parseBlocks } from "../lib/notion-parse";
-import { marked } from "../lib/marked";
-
-const pageId = import.meta.env.NOTION_PAGE_ID_HOME;
-const properties = await getPageProperties(pageId);
-const content = marked.parse(parseBlocks(await getBlock(pageId)));
----
-```
-
-This runs **once per build**, not on every request.
 
 ---
 
@@ -251,48 +60,7 @@ This runs **once per build**, not on every request.
 
 ### Layout.astro Props
 
-```typescript
-interface Props {
-  title: string;            // Page title (appears in <title> and OG tags)
-  description: string;      // Meta description for SEO
-  path: string;            // Current page path (for canonical URL)
-  imageUrl?: string;       // Overrides the generated social preview image
-  className?: string;      // Additional classes for the wrapper around page content
-  bodyClassName?: string;  // Additional classes for <body>
-  mainClassName?: string;  // Additional classes for <main>
-  isNavigationFixed?: boolean; // Whether navigation is sticky (default: true)
-}
-```
-
-**Usage:**
-
-```astro
----
-import Layout from "../layouts/Layout.astro";
----
-
-<Layout
-  title="Page Title"
-  description="Page description for SEO"
-  path="/page-slug"
->
-  <!-- Page content here -->
-</Layout>
-```
-
 Content goes in the default slot. The named slots are `head` (extra `<head>` tags) and `main-p-0` (content without the page padding). Astro drops content sent to any other slot name.
-
-### Head.astro (SEO Component)
-
-Automatically generates:
-- `<title>` tag
-- Meta description
-- Open Graph tags (og:title, og:description, og:image, og:url)
-- Twitter Card tags
-- Canonical URL
-- Viewport meta tag
-
-**Exported by Layout.astro**, so use Layout instead of calling directly.
 
 ### Social Preview Images
 
@@ -331,43 +99,9 @@ without being registered anywhere.
 - Only the build writes the PNGs, so `og:image` URLs 404 under `astro dev`.
   To iterate on the design, `/design` renders the card inline as SVG.
 
-### Navigation Component
-
-Navigation menu is **dynamically generated from Notion database** (`NOTION_DB_ID_PAGES`).
-
-**Code Reference:** `src/components/Navigation.astro`
-
-To add/edit navigation items, update the Notion database.
-
-### Icon Component (Solid.js)
-
-```tsx
-import { Icon } from '@components/Icon';
-
-<Icon iconName="home" className="w-6 h-6" />
-```
-
-**Available icons:** `home`, `project`, `about`, `menu`, `close`
-
 ### Map Component (Solid.js)
 
-Interactive Leaflet map for places visualization:
-
-```tsx
-import Map from '@components/Map';
-
-<Map client:only="solid-js" places={places} />
-```
-
 **Data source:** the Notion places database (`NOTION_DB_ID_PLACES`), queried in `src/pages/places.astro`. `src/lib/places.ts` is a separate script that scrapes Google Maps into `public/places.json` and copies new places to Notion.
-
-**Features:**
-- Stadia Maps tile provider
-- Dynamic marker visibility based on zoom level
-- Custom bounds and min zoom
-- Pins become dots when zoomed out
-
-**Code Reference:** `src/components/Map.tsx`
 
 ---
 
@@ -554,36 +288,6 @@ logic that lessons and practice share.
 
 ## Styling Conventions
 
-### Tailwind CSS 4
-
-**Configuration:**
-- Vite plugin integration (`@tailwindcss/vite`)
-- Typography plugin for prose styling (`@tailwindcss/typography`)
-- Custom fonts via `@theme` directive
-
-### Typography System
-
-**Custom Variable Fonts:**
-- `font-sans`: Inter (weight 100-900)
-- `font-serif`: Newsreader (weight 100-900)
-
-**Defined in:** `astro.config.mjs` (font files, through the Astro fonts API) and `src/styles/fonts.css` (theme variables)
-
-**Prose Styling:**
-Custom overrides in `src/styles/prose.css` for:
-- Heading line heights and margins
-- Paragraph spacing
-- List styling
-- Code block appearance
-
-**Usage:**
-
-```html
-<article class="prose prose-stone prose-lg">
-  <!-- Markdown/MDX content here -->
-</article>
-```
-
 ### Color System
 
 **Background:** `bg-stone-100` (default body background)
@@ -591,92 +295,9 @@ Custom overrides in `src/styles/prose.css` for:
 **Notion Block Colors:**
 `parseColor()` in `src/lib/notion-parse.ts` converts them to Tailwind classes. Text uses the `-500` shade and backgrounds use `-200` (`!text-orange-500`, `!bg-orange-200`). Notion's brown maps to `stone`. The `!` makes them win over prose styles.
 
-### Responsive Breakpoints
-
-`src/styles/breakpoints.ts` exports `sm`, `md`, `lg`, `xl` and `xxl` as numbers, read from Tailwind's default theme. Use them for media query logic in TypeScript.
-
-### Custom Animations
-
-Defined in `src/styles/animations.css`:
-
-```css
---animate-slide-down: slide-down 0.3s cubic-bezier(0.16, 1, 0.3, 1);
---animate-slide-up: slide-up 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-```
-
-**Usage:**
-
-```html
-<div class="animate-slide-down">
-```
-
 ---
 
 ## Common Tasks
-
-### Adding a New Blog Post
-
-**Option 1: Via Notion (Recommended)**
-1. Add entry to Notion blog database (`NOTION_BLOG_DB_ID`)
-2. Set `public` checkbox to true
-3. Run `pnpm dev` or `pnpm build`
-4. MDX file auto-generated in `src/content/blog/`
-
-**Option 2: Manual MDX**
-1. Create `src/content/blog/[slug].mdx`
-2. Add frontmatter matching schema
-3. Write content in MDX
-
-### Adding a New Project
-
-Same process as blog posts, but use `NOTION_PROJECTS_DB_ID` and `src/content/projects/`.
-
-### Creating a New Page
-
-1. Create `src/pages/[name].astro`
-2. Import and use `Layout.astro`
-3. Fetch Notion data at top of component (if needed)
-4. Add content as children of `Layout`
-
-**Example:**
-
-```astro
----
-import Layout from "../layouts/Layout.astro";
-
-const title = "New Page";
-const description = "Description for SEO";
----
-
-<Layout title={title} description={description} path="/new-page">
-  <h1>{title}</h1>
-  <p>Page content here</p>
-</Layout>
-```
-
-### Querying Notion Database
-
-```typescript
-import { queryNotionDatabase } from "../lib/notion-cms";
-
-const results = await queryNotionDatabase(databaseId, {
-  filter: {
-    property: 'public',
-    checkbox: { equals: true }
-  },
-  sorts: [
-    { property: 'published', direction: 'descending' }
-  ]
-});
-```
-
-**Code Reference:** `src/lib/notion-cms.ts:queryNotionDatabase()`
-
-### Fetching Notion Page Content
-
-See [Build-Time Data Fetching](#3-build-time-data-fetching) for the pattern.
-
-**Code Reference:** `src/lib/notion-cms.ts:getBlock()`, `src/lib/notion-cms-page.ts:getPageProperties()`, `src/lib/notion-parse.ts:parseBlocks()`
 
 ### Converting Markdown to HTML
 
@@ -691,18 +312,6 @@ Update the Notion database (`NOTION_DB_ID_PAGES`) with:
 - **public:** Must be checked for the item to appear
 
 Navigation auto-updates on next build.
-
-### Styling a Component
-
-Prefer Tailwind utility classes. Use `clsx` to combine conditional classes and an incoming `className`:
-
-```astro
-<header class={clsx(isFixed ? "fixed top-3" : "mt-3", className)}>
-```
-
-### Adding Tests
-
-Create test files in `src/lib/tests/` and run them with `pnpm test` or `pnpm coverage`.
 
 ---
 
@@ -736,25 +345,6 @@ NOTION_DB_ID_KNOWLEDGE_2024=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 NOTION_DB_ID_KNOWLEDGE_2025=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 NOTION_DB_ID_KNOWLEDGE_2026=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 ```
-
-**How to get Notion IDs:**
-- Database ID: Last part of database URL (32 chars)
-- Page ID: From "Copy link" → extract ID from URL
-- Token: Create integration at https://www.notion.so/my-integrations
-
-### Vercel Deployment
-
-**Auto-deploys on:**
-- Push to main branch
-- Pull request preview deployments
-
-**Environment variables:**
-Configure in Vercel dashboard → Project Settings → Environment Variables
-
-**Build settings:**
-- Framework: Astro
-- Build command: `pnpm build` (default)
-- Output directory: `dist` (default)
 
 ---
 
@@ -793,13 +383,6 @@ Brief description of changes
 
 ## Important Conventions
 
-### File Naming
-
-- **Components:** PascalCase (e.g., `Navigation.tsx`, `Map.tsx`)
-- **Pages:** kebab-case (e.g., `index.astro`, `404.astro`)
-- **Utilities:** kebab-case (e.g., `notion-client.ts`, `notion-parse.ts`)
-- **Styles:** kebab-case (e.g., `global.css`, `prose.css`)
-
 ### Import Aliases
 
 Configured in `tsconfig.json`:
@@ -814,16 +397,6 @@ import image from '@assets/image.png';
 - `@assets/*` → `src/assets/*`
 
 There is no `@lib` or `@layouts` alias. Use a relative path, or `src/lib/...`, which resolves through `baseUrl`.
-
-### Code Organization
-
-**Within a file:**
-
-1. Imports (external, then internal)
-2. Type definitions
-3. Constants
-4. Main logic/component
-5. Helper functions (if needed)
 
 ### Dependencies and Accessibility
 
@@ -847,34 +420,6 @@ There is no `@lib` or `@layouts` alias. Use a relative path, or `src/lib/...`, w
 # Run the content sync on its own
 pnpm exec jiti scripts/index.ts
 ```
-
-### Map Not Loading
-
-**Check:**
-1. The Notion places database returns entries with a valid `latitude` and `longitude`
-2. Both Leaflet stylesheets load in `src/pages/places.astro` (the unpkg `<link>` and `src/styles/leaflet.css`)
-3. Component uses `client:only="solid-js"` directive
-4. Browser console for JavaScript errors
-
----
-
-## Additional Resources
-
-### Project-Specific Files
-
-- **Content Schema:** `src/content.config.ts`
-- **Notion Integration:** `src/lib/notion-*.ts`
-- **Component Library:** `src/components/`
-- **Test Examples:** `src/lib/tests/`
-
-### Code References
-
-When making changes, consult these key files:
-
-- **Layout System:** `src/layouts/Layout.astro`
-- **Notion Sync:** `src/lib/notion-download.ts`
-- **Block Parsing:** `src/lib/notion-parse.ts`
-- **Styling Base:** `src/styles/global.css`
 
 ---
 
