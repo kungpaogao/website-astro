@@ -19,7 +19,7 @@ const date = parseProperty(page.properties["Date"]);
   <a class="underline" href={parseProperty(page.properties["Link"])}
     >{parseProperty(page.properties["Comments and Quotes"])}</a
   >
-  {date && `on ${format(parseISO(date), "MMM d")}`}
+  on {date ? format(parseISO(date), "MMM d") : "???"}
   {
     page.properties["Tags"]["multi_select"]
       .filter((tag) => tag.name !== "wow")
