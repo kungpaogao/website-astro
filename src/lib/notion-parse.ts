@@ -146,6 +146,13 @@ export function parse(
       if (paragraphRichText === "") {
         paragraphRichText = html`<br />`.concat(EOL);
       }
+      // else if (
+      //   paragraphRichText !== richTextToPlainText(block.paragraph.rich_text)
+      // ) {
+      //   // extra case to handle when a whole paragraph is formatted
+      //   // e.g. <i>this whole paragraph</i>
+      //   paragraphRichText = html`<p>${paragraphRichText}</p>`;
+      // }
       return EOL.concat(paragraphRichText, EOL, ...children);
     case "heading_1":
       return EOL.concat(parseHeading(block.heading_1, 1, children));
@@ -205,8 +212,10 @@ export function parse(
       return "___".concat(EOL, ...children);
     case "table_of_contents":
       // TODO: generate TOC from headings?
+      // return JSON.stringify(block.table_of_contents);
       return "";
     case "embed":
+      // return `<iframe src="${block.embed.url}"></iframe>`;
       const { url, caption } = block.embed;
       const plainTextCaption = parseRichTextBlock({ rich_text: caption });
       return `[${plainTextCaption || url}](${url})`.concat(EOL);

@@ -50,6 +50,7 @@ const Map: Component<MapProps> = ({ places }) => {
       minZoom: 7,
     }).setView([latitude, longitude], MIN_ZOOM_PINS);
 
+    // set map tiles
     const stadiaTiles =
       "https://tiles.stadiamaps.com/tiles/alidade_bright/{z}/{x}/{y}{r}.png";
     L.tileLayer(stadiaTiles, {
