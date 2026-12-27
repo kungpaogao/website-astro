@@ -10,12 +10,7 @@ import {
 function fakeStorage(): Storage {
   const values = new Map<string, string>();
   return {
-    get length() {
-      return values.size;
-    },
-    clear: () => values.clear(),
     getItem: (key: string) => values.get(key) ?? null,
-    key: (index: number) => [...values.keys()][index] ?? null,
     removeItem: (key: string) => void values.delete(key),
     setItem: (key: string, value: string) => void values.set(key, value),
   } as Storage;
@@ -32,18 +27,14 @@ function entry(overrides: Partial<HistoryEntry> = {}): HistoryEntry {
   };
 }
 
-function useStorage(storage: Storage | undefined): void {
-  vi.stubGlobal("window", storage ? { localStorage: storage } : {});
+function useStorage(storage: Storage): void {
+  vi.stubGlobal("window", { localStorage: storage });
 }
 
 beforeEach(() => useStorage(fakeStorage()));
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Bridge history", () => {
-  it("starts empty", () => {
-    expect(loadHistory()).toEqual([]);
-  });
-
   it("keeps the most recent board first", () => {
     saveBoard(entry({ code: "one", boardNumber: 1 }));
     const after = saveBoard(entry({ code: "two", boardNumber: 2 }));

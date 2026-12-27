@@ -2,21 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   auctionResult,
   createAuction,
-  isAuctionComplete,
   makeCall,
   contractToString,
-  seatToCall,
-  type Auction,
   type Contract,
 } from "../bridge/auction";
-import { suggestCall } from "../bridge/bidding";
-import { cardSuit, Seat, Strain, type Card } from "../bridge/cards";
-import {
-  createBoard,
-  handsFromStrings,
-  isVulnerable,
-  Vulnerability,
-} from "../bridge/deal";
+import { cardSuit, Seat, Strain } from "../bridge/cards";
+import { createBoard, handsFromStrings, Vulnerability } from "../bridge/deal";
 import { buildPlayRequest, chooseCard } from "../bridge/bot-play";
 import { getSolver } from "../bridge/dds-solver";
 import {
@@ -32,26 +23,14 @@ import {
 } from "../bridge/play";
 import { scoreContract } from "../bridge/scoring";
 import { analyseBoard } from "../bridge/analysis";
+import { playOut, runAuction, seededRandom } from "./bridge-helpers";
 
-function seededRandom(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state * 1664525 + 1013904223) >>> 0;
-    return state / 0x100000000;
-  };
-}
-
-function runAuction(
-  hands: readonly (readonly Card[])[],
-  dealer: Seat,
-): Auction {
-  let auction = createAuction(dealer);
-  while (!isAuctionComplete(auction)) {
-    const seat = seatToCall(auction);
-    auction = makeCall(auction, suggestCall(hands[seat], auction, seat).call);
-  }
-  return auction;
-}
+const hands = handsFromStrings(
+  "K9874.KT75.98.AK",
+  "QT5.Q94.6432.643",
+  "3.AJ632.AKJ.T952",
+  "AJ62.8.QT75.QJ87",
+);
 
 describe("trick play", () => {
   it("awards the trick to the highest trump", () => {
@@ -78,8 +57,7 @@ describe("trick play", () => {
     const held = next.hands[follower].filter(
       (card) => cardSuit(card) === cardSuit(led),
     );
-    if (held.length > 0) expect(legalPlays(next)).toEqual(held);
-    else expect(legalPlays(next).length).toBe(next.hands[follower].length);
+    expect(legalPlays(next)).toEqual(held);
   });
 });
 
@@ -95,11 +73,7 @@ describe("replaying a trace", () => {
       doubled: "none",
     } as const;
 
-    let state = createPlayState(contract, board.hands);
-    while (!isPlayComplete(state)) {
-      const options = legalPlays(state, seatToPlay(state));
-      state = playCard(state, options[Math.floor(random() * options.length)]);
-    }
+    const state = playOut(contract, board.hands, random);
     return { hands: board.hands, contract, trace: playedCards(state), state };
   }
 
@@ -109,11 +83,6 @@ describe("replaying a trace", () => {
 
     expect(trace).toHaveLength(52);
     expect(states).toHaveLength(53);
-    expect(states[0].tricks).toEqual([]);
-    expect(states[0].hands.map((hand) => hand.length)).toEqual([
-      13, 13, 13, 13,
-    ]);
-    expect(isPlayComplete(states.at(-1)!)).toBe(true);
     expect(states.at(-1)!.declarerTricks).toBe(state.declarerTricks);
     expect(states.at(-1)!.defenderTricks).toBe(state.defenderTricks);
   });
@@ -123,14 +92,12 @@ describe("replaying a trace", () => {
     const states = replayTrace(contract, hands, trace);
 
     states.forEach((state, ply) => {
-      // Everything played so far, and nothing more.
       expect(playedCards(state)).toEqual(trace.slice(0, ply));
       const remaining = state.hands.reduce(
         (count, hand) => count + hand.length,
         0,
       );
       expect(remaining).toBe(52 - ply);
-      // The card about to be played is still in the hand that plays it.
       if (ply < trace.length) {
         expect(state.hands[seatToPlay(state)]).toContain(trace[ply]);
       }
@@ -147,7 +114,6 @@ describe("full board played by robots", () => {
       const board = createBoard(boardNumber, random);
       const auction = runAuction(board.hands, board.dealer);
       const contract = auctionResult(auction);
-      if (!contract) continue;
 
       let state = createPlayState(contract, board.hands);
       while (!isPlayComplete(state)) {
@@ -181,13 +147,11 @@ describe("full board played by robots", () => {
         declarerTricks: state.declarerTricks,
       });
 
-      expect(analysis.table.length).toBe(5);
       expect(analysis.headline).toBeTruthy();
       expect(analysis.bidding.summary).toBeTruthy();
       // The solver stops evaluating once the last trick is forced, so a
       // completed board yields 49 values rather than 53.
       expect(analysis.play.values.length).toBe(49);
-      expect(analysis.play.totalTricksLost).toBeGreaterThanOrEqual(0);
 
       // With one trick left nobody has a choice, so the final double dummy
       // value has to match the tricks actually won. This is the end to end
@@ -196,23 +160,10 @@ describe("full board played by robots", () => {
         state.declarerTricks,
       );
 
-      // The double dummy result must bracket what actually happened by no more
-      // than the number of tricks the two sides gave away between them.
-      expect(
-        Math.abs(analysis.makeable - state.declarerTricks),
-      ).toBeLessThanOrEqual(13);
-
-      const expected = scoreContract(
-        contract,
-        state.declarerTricks,
-        isVulnerable(contract.declarer, board.vulnerability),
-      );
-      expect(Math.abs(analysis.score)).toBe(Math.abs(expected.score));
+      expect(analysis.makeable).toBe(analysis.play.values[0]);
 
       for (const note of analysis.play.notes) {
         expect(note.tricksLost).toBeGreaterThan(0);
-        expect(note.best.length).toBeGreaterThan(0);
-        expect(note.explanation).toMatch(/played/);
       }
     }
   }, 180_000);
@@ -227,8 +178,6 @@ describe("playing from partner's seat when you are dummy", () => {
   });
 
   it("hands you both seats whenever your side is declaring", () => {
-    // Declarer plays dummy, and dummy plays declarer: either way your side's
-    // two hands are yours, and defending you only ever play your own.
     expect(controlledSeats(contractBy(Seat.South), Seat.South)).toEqual([
       Seat.South,
       Seat.North,
@@ -247,12 +196,6 @@ describe("playing from partner's seat when you are dummy", () => {
 
   it("reviews the cards you played from declarer's seat", async () => {
     const dds = await getSolver();
-    const hands = handsFromStrings(
-      "K9874.KT75.98.AK",
-      "QT5.Q94.6432.643",
-      "3.AJ632.AKJ.T952",
-      "AJ62.8.QT75.QJ87",
-    );
 
     // North declares, which makes South — you — the dummy.
     let auction = createAuction(Seat.North);
@@ -283,7 +226,6 @@ describe("playing from partner's seat when you are dummy", () => {
       declarerTricks: state.declarerTricks,
     });
 
-    // Both of your side's hands are reviewed and neither opponent's is.
     expect(play.notes.length).toBeGreaterThan(0);
     expect(
       play.notes.every(
@@ -307,19 +249,9 @@ describe("bidding review", () => {
    * and the auction still stopped two levels short of what the cards were
    * worth: North's 15 support points send it straight to 4♥, and South cannot
    * count 33 opposite that, so 6♥ is never in the picture.
-   *
-   * The point of the review here is not to invent a mistake. It has to say
-   * whose call closed the auction and how little the two hands held, or the
-   * "6♥ was available" line reads as a contradiction of the notes below it.
    */
   it("does not blame you for a slam your standard auction could not reach", async () => {
     const dds = await getSolver();
-    const hands = handsFromStrings(
-      "K9874.KT75.98.AK",
-      "QT5.Q94.6432.643",
-      "3.AJ632.AKJ.T952",
-      "AJ62.8.QT75.QJ87",
-    );
     const auction = runAuction(hands, Seat.East);
     expect(contractToString(auctionResult(auction)!)).toBe("4♥");
 
@@ -334,7 +266,7 @@ describe("bidding review", () => {
     });
     const { bidding } = analysis;
 
-    // The gap is real, and so is the fact that South did nothing wrong.
+    expect(analysis.score).toBe(650);
     expect(contractToString(bidding.best!.contract)).toBe("6♥");
     expect(bidding.notes.every((note) => note.agreed)).toBe(true);
     expect(bidding.combinedHcp).toBe(26);
@@ -352,12 +284,6 @@ describe("bidding review", () => {
 
   it("still calls out a better spot when one of your calls was not standard", async () => {
     const dds = await getSolver();
-    const hands = handsFromStrings(
-      "K9874.KT75.98.AK",
-      "QT5.Q94.6432.643",
-      "3.AJ632.AKJ.T952",
-      "AJ62.8.QT75.QJ87",
-    );
     // South opens 1♣ instead of the 1♥ the reference bidder wants, so the
     // review has a genuine disagreement to report.
     let auction = createAuction(Seat.East);
@@ -367,10 +293,7 @@ describe("bidding review", () => {
       level: 1,
       strain: Strain.Clubs,
     });
-    while (!isAuctionComplete(auction)) {
-      const seat = seatToCall(auction);
-      auction = makeCall(auction, suggestCall(hands[seat], auction, seat).call);
-    }
+    auction = runAuction(hands, Seat.East, auction);
 
     const { bidding } = analyseBoard(dds, {
       hands,

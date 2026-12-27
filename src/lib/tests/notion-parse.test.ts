@@ -1,6 +1,5 @@
 import type { RichTextBlock } from "../notion-types";
 import { expect, test } from "vitest";
-import * as sample from "../../../public/tests/sample.json";
 import { parse, parseRichTextBlock } from "../notion-parse";
 import type { RichTextItemResponse } from "@notionhq/client/build/src/api-endpoints";
 
@@ -32,43 +31,25 @@ function annotateAll(richText: RichTextBlock, annotations: any): RichTextBlock {
   };
 }
 
-test("parse rich text simple", () => {
-  const expected = `hello world`;
+function block(type: string, plain_text: string, children: any[] = []): any {
+  const [token] = RICH_TEXT_BASE.rich_text;
+  return {
+    type,
+    [type]: { rich_text: [{ ...token, plain_text }], color: "default" },
+    has_children: children.length > 0,
+    children,
+  };
+}
 
-  const output = parseRichTextBlock(RICH_TEXT_BASE);
-
-  expect(output).toBe(expected);
-});
-
-test("parse rich text single annotations", () => {
-  const annotate = (annotations: any) =>
-    annotateAll(RICH_TEXT_BASE, annotations);
-
-  const expectedBold = `<b>hello world</b>`;
-  const richTextBold = annotate({ bold: true });
-  const outputBold = parseRichTextBlock(richTextBold);
-
-  const expectedItalic = `<i>hello world</i>`;
-  const richTextItalic = annotate({ italic: true });
-  const outputItalic = parseRichTextBlock(richTextItalic);
-
-  const expectedStrike = `<s>hello world</s>`;
-  const richTextStrike = annotate({ strikethrough: true });
-  const outputStrike = parseRichTextBlock(richTextStrike);
-
-  const expectedUnderline = `<u>hello world</u>`;
-  const richTextUnderline = annotate({ underline: true });
-  const outputUnderline = parseRichTextBlock(richTextUnderline);
-
-  const expectedCode = `<code>hello world</code>`;
-  const richTextCode = annotate({ code: true });
-  const outputCode = parseRichTextBlock(richTextCode);
-
-  expect(outputBold).toBe(expectedBold);
-  expect(outputItalic).toBe(expectedItalic);
-  expect(outputStrike).toBe(expectedStrike);
-  expect(outputUnderline).toBe(expectedUnderline);
-  expect(outputCode).toBe(expectedCode);
+test.each([
+  ["bold", "b"],
+  ["italic", "i"],
+  ["strikethrough", "s"],
+  ["underline", "u"],
+  ["code", "code"],
+])("parse rich text %s", (annotation, tag) => {
+  const richText = annotateAll(RICH_TEXT_BASE, { [annotation]: true });
+  expect(parseRichTextBlock(richText)).toBe(`<${tag}>hello world</${tag}>`);
 });
 
 test("parse rich text combined annotations", () => {
@@ -95,6 +76,29 @@ test("parse rich text combined annotations", () => {
 // added a bunch of newlines and spaces to make this pass
 // maybe look into some markdown.trim function
 test("notion parse json", () => {
+  const blocks = [
+    block("heading_1", "heading 1"),
+    block("heading_2", "heading 2"),
+    block("heading_3", "heading 3"),
+    block("paragraph", "paragraph text"),
+    block("bulleted_list_item", "unorganized list"),
+    block("bulleted_list_item", "another item"),
+    block("bulleted_list_item", "another item", [
+      block("bulleted_list_item", "nested item", [
+        block("bulleted_list_item", "nested nested item"),
+      ]),
+    ]),
+    block("numbered_list_item", "organized list"),
+    block("numbered_list_item", "another item", [
+      block("numbered_list_item", "nested item", [
+        block("numbered_list_item", "nested nested item"),
+      ]),
+    ]),
+    block("quote", "quote", [
+      block("bulleted_list_item", "nested item in quote"),
+    ]),
+  ];
+
   const expected = `
 # heading 1
 
@@ -121,7 +125,7 @@ paragraph text
 
 `;
 
-  const output = sample.children.map((block) => parse(block as any)).join("");
+  const output = blocks.map((block) => parse(block)).join("");
 
   expect(output).toBe(expected);
 });

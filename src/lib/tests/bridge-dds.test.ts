@@ -8,21 +8,7 @@ import {
   getSolver,
   solvePosition,
 } from "../bridge/dds-solver";
-
-/**
- * These tests pin down the dds calling conventions that the rest of the game
- * relies on. They are the reason the bots and the review panel can trust the
- * numbers coming out of the solver.
- */
-
-// A deterministic generator so failures are reproducible.
-function seededRandom(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state * 1664525 + 1013904223) >>> 0;
-    return state / 0x100000000;
-  };
-}
+import { seededRandom } from "./bridge-helpers";
 
 describe("dds conventions", () => {
   it("computes a known double dummy table", async () => {

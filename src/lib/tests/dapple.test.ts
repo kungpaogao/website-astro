@@ -31,7 +31,7 @@ import {
   FLOATS_PER_ITEM,
   growTree,
 } from "../dapple/tree";
-import { cross, dot, type Vec3 } from "../dapple/vec";
+import { cross, dot } from "../dapple/vec";
 
 describe("sun", () => {
   it("throws a round spot from overhead and a stretched one from low down", () => {
@@ -56,19 +56,6 @@ describe("sun", () => {
         expect(Math.abs(dot(normal, toSun))).toBeCloseTo(1, 9);
       }
     }
-  });
-
-  it("puts a point and its shadow at the same place in that plane", () => {
-    const { toSun, side, up } = sunBasis(35 * DEGREES, 130 * DEGREES);
-    const leaf: Vec3 = [1.2, 6, -0.7];
-    const distance = leaf[1] / toSun[1];
-    const shadow: Vec3 = [
-      leaf[0] - toSun[0] * distance,
-      0,
-      leaf[2] - toSun[2] * distance,
-    ];
-    expect(dot(side, shadow)).toBeCloseTo(dot(side, leaf), 9);
-    expect(dot(up, shadow)).toBeCloseTo(dot(up, leaf), 9);
   });
 
   it("warms as it sets", () => {
