@@ -167,12 +167,7 @@ const BridgeGame: Component = () => {
     return current ? dummySeat(current) : undefined;
   };
 
-  /**
-   * Seats whose cards you play. Declarer plays dummy's cards as well as their
-   * own, and when the auction makes you dummy you take over declarer's hand
-   * across the table rather than watching a robot play the board out: either
-   * way, if your side is declaring you turn both hands.
-   */
+  /** Seats whose cards you play. */
   const humanControls = (seat: SeatType) => {
     const current = contract();
     if (!current) return seat === HUMAN;
@@ -217,10 +212,6 @@ const BridgeGame: Component = () => {
       return `Click ${callToString(call)} again to bid it.`;
     return undefined;
   };
-
-  // ------------------------------------------------------------------
-  // Board lifecycle
-  // ------------------------------------------------------------------
 
   async function startBoard(number: number) {
     generation += 1;
@@ -539,8 +530,6 @@ const BridgeGame: Component = () => {
     // Replaying the trace gives the scoreboard its contract and trick count, so
     // a shared review reads exactly like one you played yourself.
     const finished = replayRecord(opened);
-    // As in `startBoard`: one board goes on screen at a time, so the review of
-    // the board you are leaving is never shown the incoming board's cards.
     batch(() => {
       // Your own boards are in the history under the code they are shared by,
       // so a row you click is a board you played rather than one you were sent.
@@ -615,16 +604,7 @@ const BridgeGame: Component = () => {
     );
   }
 
-  // ------------------------------------------------------------------
-  // Derived display values
-  // ------------------------------------------------------------------
-
-  /**
-   * The cards you are allowed to look at, for any seat. Hands you play are face
-   * up from the first card — when you are dummy that includes declarer's, which
-   * is the hand you are now playing from — and dummy is face up for everyone
-   * once the opening lead has been made.
-   */
+  /** The cards you may see: hands you play, and dummy after the lead. */
   const visibleHand = (seat: SeatType): readonly Card[] | undefined => {
     const current = state();
     const currentBoard = board();
@@ -688,11 +668,6 @@ const BridgeGame: Component = () => {
       : `${SEAT_NAMES[seat]} (${roles.join(", ")})`;
   };
 
-  /**
-   * One seat at the table: face up when you are entitled to see the cards,
-   * card backs otherwise. Dummy is face up for everyone once it is faced,
-   * wherever dummy happens to be sitting.
-   */
   const SeatHand: Component<{
     seat: SeatType;
     vertical?: boolean;
@@ -748,7 +723,6 @@ const BridgeGame: Component = () => {
         )}
       </Show>
 
-      {/* Scoreboard */}
       <div class="flex flex-wrap items-center gap-x-6 gap-y-2 border-y border-stone-200 py-2 text-sm">
         <span class="text-stone-500">
           Board <strong class="text-stone-900">{boardNumber()}</strong>
@@ -821,7 +795,6 @@ const BridgeGame: Component = () => {
         <div
           class={clsx("grid gap-4", sidePanel() && "lg:grid-cols-[1fr_20rem]")}
         >
-          {/* The table */}
           {/*
             The felt breaks out of the page's mobile gutter — on a phone every
             pixel of width is a wider card, and the table reads better as a
@@ -835,13 +808,7 @@ const BridgeGame: Component = () => {
               gap between the players.
             */}
             <div class="mx-auto w-full max-w-3xl">
-              {/*
-                North and South both get the full width of the table. Whenever
-                your side is declaring you play North's cards too — as the dummy
-                opposite when you are declarer, and as the declarer opposite when
-                the auction makes you dummy — so they need to be the same size
-                and just as easy to hit as your own.
-              */}
+              {/* Full width like South: you play North's cards when declaring. */}
               <div class="mb-3 border-b border-white/10 pb-3">
                 <SeatHand seat={Seat.North} large />
               </div>
@@ -892,7 +859,6 @@ const BridgeGame: Component = () => {
             </div>
           </div>
 
-          {/* The bidding box, which is the only thing that needs a side panel. */}
           <Show when={sidePanel() && auction()}>
             {(current) => (
               <Panel title="Bidding box" class="self-start">

@@ -27,19 +27,13 @@ export function ensureFullResponse<T, PT>(result: T | PT): T {
   return result as Extract<T, { parent: {} }>;
 }
 
-// Cache for database_id -> data_source_id mapping
 const dataSourceIdCache = new Map<string, string>();
 
 /**
  * Gets the primary data_source_id for a database.
  * In the new Notion API (2025-09-03), databases contain one or more data sources.
- * This function retrieves the database and returns the first data source's ID.
- *
- * @param {string} databaseId - The database ID
- * @returns The data_source_id for the primary data source
  */
 export async function getDataSourceId(databaseId: string): Promise<string> {
-  // Check cache first
   if (dataSourceIdCache.has(databaseId)) {
     return dataSourceIdCache.get(databaseId)!;
   }
@@ -59,7 +53,6 @@ export async function getDataSourceId(databaseId: string): Promise<string> {
   const dataSourceId = database.data_sources[0].id;
   console.log("Resolved data_source_id:", dataSourceId, "for database:", databaseId);
 
-  // Cache the result
   dataSourceIdCache.set(databaseId, dataSourceId);
 
   return dataSourceId;
@@ -68,10 +61,6 @@ export async function getDataSourceId(databaseId: string): Promise<string> {
 /**
  * It takes a Notion database query and returns an unpaginated list of all the
  * pages. This function automatically resolves the data_source_id from the database_id.
- *
- * @param databaseId - The database ID to query
- * @param options - Query options (filter, sorts, etc.)
- * @returns An array of pages
  */
 export async function queryNotionDatabase(
   databaseId: string,
@@ -118,11 +107,6 @@ export async function queryNotionDatabase(
   return pages;
 }
 
-/**
- * It takes a block ID and returns a list of all the children of that block
- * @param {string} blockId - The ID of the block you want to get the children of.
- * @returns An array of blocks
- */
 async function getBlockChildren(blockId: string) {
   const query = {
     block_id: blockId,
@@ -143,11 +127,6 @@ async function getBlockChildren(blockId: string) {
   return children;
 }
 
-/**
- * Gets full content of a block
- * @param {string} blockId - The ID of the block you want to get the content of
- * @returns An array of block objects
- */
 export async function getBlock(blockId: string) {
   // TODO: add check to see if page is public
 
@@ -183,7 +162,6 @@ export async function getBlock(blockId: string) {
         }
       }
 
-      // if block has children, recursively call getBlockChildren
       if (block.has_children) {
         (block as any).children = await getBlockChildren(block.id);
       }

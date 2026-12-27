@@ -1,10 +1,5 @@
 /**
  * Constrained deal sampling.
- *
- * A robot only knows its own cards, dummy, and the cards already played. To
- * choose a card it invents complete deals that are consistent with everything it
- * has seen and heard, solves each one double dummy, and plays the card that does
- * best on average. This module invents the deals.
  */
 
 import {

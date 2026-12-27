@@ -17,7 +17,6 @@ import { removeCard, type Hands } from "./deal";
 import type { Contract } from "./auction";
 
 export interface Trick {
-  /** Seat that led to this trick. */
   leader: Seat;
   /** Cards in the order played, starting with the leader's. */
   cards: Card[];
@@ -31,9 +30,7 @@ export interface PlayState {
   tricks: Trick[];
   /** The trick in progress; `cards` may hold zero to three cards. */
   current: Trick;
-  /** Tricks won by the declaring side. */
   declarerTricks: number;
-  /** Tricks won by the defending side. */
   defenderTricks: number;
 }
 
@@ -54,7 +51,6 @@ export function createPlayState(contract: Contract, hands: Hands): PlayState {
   };
 }
 
-/** The seat whose turn it is to play a card. */
 export function seatToPlay(state: PlayState): Seat {
   return nextSeat(state.current.leader, state.current.cards.length);
 }
@@ -65,12 +61,8 @@ export function dummySeat(contract: Contract): Seat {
 }
 
 /**
- * The seats one player turns the cards for.
- *
- * Declaring, that is both hands — declarer's and dummy's — whichever of the two
- * the auction sat you in. A player the auction makes dummy therefore takes the
- * declarer's hand rather than sitting the board out watching partner play it.
- * Defending, you play your own cards and nobody else's.
+ * The seats one player turns the cards for: both of the side's hands when it is
+ * declaring, even for the player sat as dummy, otherwise just their own.
  */
 export function controlledSeats(contract: Contract, seat: Seat): Seat[] {
   const dummy = dummySeat(contract);
@@ -137,7 +129,6 @@ export function trickWinner(trick: Trick, trump: Suit | undefined): Seat {
   return nextSeat(trick.leader, trickWinnerIndex(trick.cards, trump));
 }
 
-/** Plays a card and, when the trick completes, awards it and sets the next lead. */
 export function playCard(state: PlayState, card: Card): PlayState {
   const seat = seatToPlay(state);
   if (!isLegalPlay(state, card, seat)) {
@@ -195,7 +186,6 @@ export function replayTrace(
   return states;
 }
 
-/** Every card played so far, in order, as a flat list. */
 export function playedCards(state: PlayState): Card[] {
   return [
     ...state.tricks.flatMap((trick) => trick.cards),
@@ -219,7 +209,6 @@ export function playedCardSeats(state: PlayState): Seat[] {
 
 /**
  * Suits a seat is known to be void in, deduced from failures to follow suit.
- * Used to constrain hand sampling for the bots.
  */
 export function knownVoids(state: PlayState): Suit[][] {
   const voids: Suit[][] = [[], [], [], []];

@@ -9,9 +9,6 @@ import { ASSET_PUBLIC_PATH, ASSET_SRC_PATH } from "./constants";
 /**
  * It downloads the asset from Notion, saves it to the `/assets` folder, and
  * returns the path to the asset
- * @param {string} blockId - the id of the block
- * @param {string} url - The URL of the asset to download
- * @returns path to asset
  */
 export async function getAssetUrl(
   blockId: string,
@@ -25,7 +22,6 @@ export async function getAssetUrl(
     let filename = files.find((file) => file.includes(blockId));
 
     if (!filename) {
-      // if file doesn't exist, fetch and overwrite
       // see: https://github.com/justjake/monorepo/blob/d1e87174827005fa7fd6d158a0a1d7e86dd2a396/packages/notion-api/src/lib/assets.ts#L460
       const res = await fetch(url);
       const ext = mime.extension(res.headers.get("content-type")) || "unknown";
@@ -38,7 +34,6 @@ export async function getAssetUrl(
     }
 
     if (isImage) {
-      // special handling for images
       const { width, height } = await getImageDimensions(filename, true);
       const params = new URLSearchParams({
         w: width.toString(),

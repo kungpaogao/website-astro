@@ -21,7 +21,6 @@ const site =
     ? `https://${process.env.VERCEL_URL}/`
     : "https://www.andrewgao.org/";
 
-// https://astro.build/config
 export default defineConfig({
   site,
 

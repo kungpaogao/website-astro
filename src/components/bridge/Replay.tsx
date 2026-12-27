@@ -1,10 +1,6 @@
 /**
  * Walking back through a finished board, one card at a time.
  *
- * The review tells you which cards cost tricks; this is where you watch them go.
- * It works from the same trace the share link carries, so a board someone sent
- * you replays exactly like one you played yourself.
- *
  * The four hands are drawn as a bridge diagram rather than as the felt table:
  * every card is face up by this point, the review reads as a column of prose,
  * and a diagram fits that column at any width the game table would not.
@@ -190,7 +186,6 @@ export const Replay: Component<{
       : `${SEAT_NAMES[seat]} (${roles.join(", ")})`;
   };
 
-  /** Whose turn it is, or how the board finished once the cards run out. */
   const caption = () => {
     if (ply() === 0) return `Opening lead to come.`;
     if (ply() === last()) {
@@ -232,11 +227,7 @@ export const Replay: Component<{
       }}
       class="flex flex-col gap-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-stone-800"
     >
-      {/*
-        The compass, with the trick in the middle of it. Every cell names its own
-        row and column: left to flow, a three by three grid with five things in
-        it puts West beside North.
-      */}
+      {/* Cells are placed by hand: auto-flow would put West beside North. */}
       <div class="overflow-x-auto">
         <div class="mx-auto grid w-fit grid-cols-[6rem_auto_6rem] items-center justify-items-center gap-x-2 gap-y-4 sm:grid-cols-[7rem_auto_7rem] sm:gap-x-4">
           <div class="col-start-2 row-start-1">

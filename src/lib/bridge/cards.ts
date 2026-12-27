@@ -14,7 +14,6 @@ export const Suit = {
 } as const;
 export type Suit = (typeof Suit)[keyof typeof Suit];
 
-/** A denomination that can be bid: the four suits plus notrump. */
 export const Strain = {
   ...Suit,
   NoTrump: 4,
@@ -103,7 +102,6 @@ export function partnerOf(seat: Seat): Seat {
   return nextSeat(seat, 2);
 }
 
-/** True when the two seats belong to the same partnership. */
 export function isSameSide(a: Seat, b: Seat): boolean {
   return a % 2 === b % 2;
 }

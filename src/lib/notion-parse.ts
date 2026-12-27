@@ -121,12 +121,6 @@ export function parseListItem(
   return symbol.concat(parseRichTextBlock(richTextBlock), EOL, ...children);
 }
 
-/**
- * Recursively parse Notion block format to components
- * @param block Notion block to parse
- * @param depth number of spaces before string, used to indent children
- * @returns
- */
 export function parse(
   block: BlockObjectResponseWithChildren,
   depth = 0,
