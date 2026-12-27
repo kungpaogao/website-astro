@@ -74,15 +74,23 @@ export function richTextToPlainText(richText: RichText): string {
   return richText.map((token) => token.plain_text).join("");
 }
 
+/** Stops MDX from reading text as JSX, an expression or an import. */
+function escapeMdx(text: string): string {
+  return text
+    .replace(/</g, "&lt;")
+    .replace(/{/g, "&#123;")
+    .replace(/}/g, "&#125;")
+    .replace(/^import(?= )/gm, "&#105;mport")
+    .replace(/^export(?= )/gm, "&#101;xport");
+}
+
 export function parseRichTextBlock({
   rich_text,
   color: blockColor = "default",
 }: RichTextBlock): string {
   return rich_text
     .map((token) => {
-      let markdown = token.plain_text;
-      // encode all less than signs in markdown
-      markdown = markdown.replace(/</g, "&lt;");
+      let markdown = escapeMdx(token.plain_text);
 
       if (token.href) markdown = `[${markdown}](${token.href})`;
 
@@ -189,12 +197,12 @@ export function parse(
       `.concat(EOL);
     case "equation":
       // TODO: use https://www.npmjs.com/package/marked-katex-extension
-      return block.equation.expression.concat(EOL, ...children, EOL);
+      return escapeMdx(block.equation.expression).concat(EOL, ...children, EOL);
     case "code":
       return "```".concat(
         block.code.language,
         EOL,
-        parseRichTextBlock(block.code),
+        richTextToPlainText(block.code.rich_text),
         EOL,
         "```",
         EOL,
@@ -203,7 +211,7 @@ export function parse(
       // TODO: custom callout div + style
       return "```".concat(
         EOL,
-        parseRichTextBlock(block.callout),
+        richTextToPlainText(block.callout.rich_text),
         EOL,
         "```",
         EOL,
@@ -292,7 +300,7 @@ export function parse(
       const cellStrings = block.table_row.cells.map((cell) =>
         // TODO: handle rich text
         cell
-          .map((cellBlock) => html`<td>${cellBlock.plain_text}</td>`)
+          .map((cellBlock) => html`<td>${escapeMdx(cellBlock.plain_text)}</td>`)
           .join(""),
       );
       return html`<tr>
