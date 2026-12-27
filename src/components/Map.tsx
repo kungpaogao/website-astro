@@ -39,10 +39,12 @@ const Map: Component<MapProps> = ({ places }) => {
     const latitude = 40.74900042010468;
     const longitude = -73.98575388499262;
 
+    // max bounds for map
     const southWest = L.latLng(38, -79);
     const northEast = L.latLng(47, -68);
     const bounds = L.latLngBounds(southWest, northEast);
 
+    // init leaflet
     const map = L.map("map", {
       maxBounds: bounds,
       maxZoom: 20,
@@ -59,6 +61,7 @@ const Map: Component<MapProps> = ({ places }) => {
       subdomains: ["mt0", "mt1", "mt2", "mt3"],
     }).addTo(map);
 
+    // set map events
     map.on("click", () => {
       onClickMap();
     });
@@ -81,6 +84,7 @@ const Map: Component<MapProps> = ({ places }) => {
       html: '<div class="bg-stone-100 border-2 border-white w-6 h-6 rounded-full flex items-center justify-center shadow-sm">📌</div>',
     });
 
+    // add markers for each place
     places.forEach((place) => {
       const popupContainer = L.DomUtil.create("div", "solid-popup-container");
       const popup = L.popup({
@@ -149,6 +153,7 @@ const Map: Component<MapProps> = ({ places }) => {
   }
 
   onCleanup(() => {
+    // remove map
     map()?.remove();
   });
 

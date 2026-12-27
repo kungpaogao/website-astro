@@ -61,6 +61,8 @@ export async function getDataSourceId(databaseId: string): Promise<string> {
 /**
  * It takes a Notion database query and returns an unpaginated list of all the
  * pages. This function automatically resolves the data_source_id from the database_id.
+ *
+ * @returns An array of pages
  */
 export async function queryNotionDatabase(
   databaseId: string,
@@ -107,6 +109,11 @@ export async function queryNotionDatabase(
   return pages;
 }
 
+/**
+ * It takes a block ID and returns a list of all the children of that block
+ * @param {string} blockId - The ID of the block you want to get the children of.
+ * @returns An array of blocks
+ */
 async function getBlockChildren(blockId: string) {
   const query = {
     block_id: blockId,
@@ -127,6 +134,11 @@ async function getBlockChildren(blockId: string) {
   return children;
 }
 
+/**
+ * Gets full content of a block
+ * @param {string} blockId - The ID of the block you want to get the content of
+ * @returns An array of block objects
+ */
 export async function getBlock(blockId: string) {
   // TODO: add check to see if page is public
 
@@ -162,6 +174,7 @@ export async function getBlock(blockId: string) {
         }
       }
 
+      // if block has children, recursively call getBlockChildren
       if (block.has_children) {
         (block as any).children = await getBlockChildren(block.id);
       }
