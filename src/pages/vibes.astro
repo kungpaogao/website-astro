@@ -1,0 +1,79 @@
+---
+import { Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
+import type { Props } from "../components/Head.astro";
+import Layout from "../layouts/Layout.astro";
+import bridge from "@assets/vibes/bridge.png";
+import dapple from "@assets/vibes/dapple.jpg";
+import mines from "@assets/vibes/mines.png";
+
+interface Vibe {
+  title: string;
+  description: string;
+  path: string;
+  /** A square picture of the page itself, at least 720px wide. */
+  image: ImageMetadata;
+}
+
+const layoutProps: Props = {
+  title: "Vibes",
+  description: "Small things I vibe coded",
+  path: "/vibes",
+};
+
+const vibes: Vibe[] = [
+  {
+    title: "Bridge",
+    description: "Play against bots and review the game",
+    path: "/bridge",
+    image: bridge,
+  },
+  {
+    title: "Dapple",
+    description: "Simulate dappled light through tree leaves",
+    path: "/dapple",
+    image: dapple,
+  },
+  {
+    title: "Minesweeper",
+    description: "Learn common patterns and practice them",
+    path: "/mines",
+    image: mines,
+  },
+];
+---
+
+<Layout {...layoutProps} className="mx-auto w-full max-w-prose">
+  <header class="prose mb-6">
+    <h1>{layoutProps.title}</h1>
+  </header>
+
+  <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+    {
+      vibes.map(({ title, description, path, image }) => (
+        <li>
+          <a
+            href={path}
+            class="flex h-full flex-col border border-stone-200 bg-white transition-colors hover:border-stone-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900 motion-reduce:transition-none"
+          >
+            {/* The title below names the link, so the picture stays silent. */}
+            <Image
+              src={image}
+              alt=""
+              widths={[240, 480, 720]}
+              sizes="(min-width: 640px) 210px, 50vw"
+              loading="eager"
+              class="aspect-square w-full border-b border-stone-200"
+            />
+            <div class="p-3">
+              <h2 class="font-serif text-xl font-medium text-stone-900">
+                {title}
+              </h2>
+              <p class="mt-1 text-sm text-stone-600">{description}</p>
+            </div>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</Layout>
