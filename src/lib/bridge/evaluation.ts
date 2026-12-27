@@ -63,8 +63,7 @@ export function evaluateHand(cards: readonly Card[]): HandEvaluation {
   const hcp = highCardPoints(cards);
   const lengths = shape(cards);
   const sorted = [...lengths].sort((a, b) => b - a);
-  const balanced =
-    lengths.every((length) => length >= 2) && sorted[0] <= 5 && sorted[3] >= 2;
+  const balanced = sorted[0] <= 5 && sorted[2] >= 3 && sorted[3] >= 2;
   const longSuits = SUITS.filter((suit) => lengths[suit] >= 5).sort(
     (a, b) => lengths[b] - lengths[a] || a - b,
   );
