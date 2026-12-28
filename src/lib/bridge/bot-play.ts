@@ -4,9 +4,7 @@
  * The robot is handed only what it is entitled to see — its own cards, dummy
  * once it is faced, the cards already played, and the auction. It invents
  * complete deals consistent with that knowledge, solves each one double dummy,
- * and plays the card that wins the most tricks on average. This is the same idea
- * that makes the well known bridge robots play well, and it means the robot can
- * be genuinely fooled by a false card rather than seeing through your hand.
+ * and plays the card that wins the most tricks on average.
  */
 
 import type { Dds } from "bridge-dds";
@@ -62,10 +60,6 @@ function sampleCount(poolSize: number): number {
   return 24;
 }
 
-/**
- * Assembles the robot's view of the table. `state` and `auction` are the full
- * game state; only the permitted parts are copied into the request.
- */
 export function buildPlayRequest(
   state: PlayState,
   auction: Auction,

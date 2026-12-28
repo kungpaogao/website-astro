@@ -1,7 +1,3 @@
-/**
- * Presentational pieces of the bridge table.
- */
-
 import clsx from "clsx";
 import { For, Show, type Component, type JSX } from "solid-js";
 import {
@@ -38,9 +34,6 @@ export function suitColor(suit: number): string {
 
 /**
  * The same two colors, muted for cards you cannot play.
- *
- * A red suit has to stay red even when it is grayed back — the color is how you
- * read the hand, so desaturating it would turn hearts black.
  */
 function mutedSuitColor(suit: number): string {
   return suit === 1 || suit === 2 ? "text-red-400" : "text-stone-500";
@@ -78,7 +71,6 @@ export const CardFace: Component<{
         // Recede unplayable cards with color rather than a filter, so the felt
         // never shows through and red suits stay red.
         props.dimmed && "border-stone-300 bg-stone-100",
-        // A selected card lifts out of the hand until it is played.
         props.selected && "z-10 -translate-y-3 shadow-xl ring-2 ring-stone-900",
       )}
     >
@@ -168,7 +160,6 @@ export const HandView: Component<{
   </div>
 );
 
-/** Compact text rendering of a hand, used in the review. */
 export const HandText: Component<{ cards: readonly Card[] }> = (props) => (
   <div class="flex flex-col gap-0.5 font-mono text-sm">
     <For each={SUITS}>
@@ -198,7 +189,6 @@ export const HiddenHand: Component<{ count: number; vertical?: boolean }> = (
   </div>
 );
 
-/** The cards on the table for the trick in progress. */
 export const TrickView: Component<{
   leader: Seat;
   cards: readonly Card[];
@@ -318,10 +308,6 @@ export const CallChip: Component<{ call: Call }> = (props) => {
 
 /**
  * The bidding box. Illegal calls are shown but disabled, as at a real table.
- *
- * Like the cards, a call takes two clicks: the first arms it, the second makes
- * it. A bid cannot be taken back either, and the bids sit in a dense grid where
- * a mis-tap is easy.
  */
 export const BiddingBox: Component<{
   auction: Auction;

@@ -74,13 +74,7 @@ export interface BiddingReview {
   best?: ContractOption;
   /** High card points your side held between the two hands. */
   combinedHcp: number;
-  /**
-   * The last bid your side made — the call that settled where you played.
-   *
-   * Often it is partner's rather than yours, and that is the whole story of an
-   * auction that stopped short: your own calls can each be textbook while the
-   * bid that closed the door was made from the other side of the table.
-   */
+  /** The last bid your side made, often partner's rather than yours. */
   closing?: { seat: Seat; call: Call };
   summary: string;
 }
@@ -113,13 +107,8 @@ export interface BoardAnalysis {
   /** What you actually scored, positive when it went your way. */
   score: number;
   /**
-   * The best score available to you had both sides bid and played perfectly.
-   *
-   * This is par, not the value of your best contract: par is an equilibrium
-   * between two perfect sides, so it already accounts for the opponents bidding
-   * on or sacrificing over anything you might have reached. It can therefore be
-   * negative — on some deals the cards belong to them and the best you can do is
-   * hold the damage down.
+   * Par from your side: the result had both sides bid and played perfectly, not
+   * the value of your best contract. It can be negative.
    */
   parScore: number;
   /** How far the result sat from par, in IMPs. Zero means you matched par. */
@@ -129,10 +118,6 @@ export interface BoardAnalysis {
   play: PlayReview;
   headline: string;
 }
-
-// --------------------------------------------------------------------------
-// Contracts available from the double dummy table
-// --------------------------------------------------------------------------
 
 function optionFor(
   table: DoubleDummyTable,
@@ -184,10 +169,6 @@ export function bestContractFor(
 
   return best;
 }
-
-// --------------------------------------------------------------------------
-// Bidding review
-// --------------------------------------------------------------------------
 
 function reviewBidding(
   auction: Auction,
@@ -318,10 +299,6 @@ function biddingSummary(
   return `You played ${reached}; ${target} was the better spot, ${worth}. ${parText}`;
 }
 
-// --------------------------------------------------------------------------
-// Play review
-// --------------------------------------------------------------------------
-
 /** Where in the trick a card was played, which drives most of the advice. */
 function positionInTrick(
   state: PlayState,
@@ -417,11 +394,6 @@ function reviewPlay(
   const states = replayTrace(contract, hands, trace);
   const declaring = isSameSide(seat, contract.declarer);
   const dummy = partnerOf(contract.declarer);
-  /**
-   * The cards you were answerable for. Declaring, that is both hands whichever
-   * seat the auction sat you in: made dummy, you played declarer's cards from
-   * across the table, and they are as much your play as your own hand's.
-   */
   const yours = controlledSeats(contract, seat);
 
   const notes: PlayNote[] = [];
@@ -490,10 +462,6 @@ function reviewPlay(
 
   return { notes, totalTricksLost, values, summary };
 }
-
-// --------------------------------------------------------------------------
-// Entry point
-// --------------------------------------------------------------------------
 
 export interface AnalysisRequest {
   hands: Hands;

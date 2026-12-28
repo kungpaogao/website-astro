@@ -1,12 +1,6 @@
 /**
  * The boards you have finished, kept in this browser.
  *
- * A board code already describes the whole hand — deal, auction and every card
- * — so the history stores that string and nothing else that cannot be derived
- * from it, plus the two numbers you would have written on a scoresheet: what you
- * played in and what it scored. The code doubles as the entry's identity, which
- * is what keeps reopening a board from adding it a second time.
- *
  * Everything here treats storage as optional. Browsers refuse `localStorage` in
  * private windows and when cookies are blocked, and a game that cannot remember
  * its boards is still a perfectly good game, so failures are swallowed rather
@@ -62,8 +56,6 @@ export function loadHistory(): HistoryEntry[] {
     if (!raw) return [];
     parsed = JSON.parse(raw);
   } catch {
-    // Anything that will not parse is something other than our history, so
-    // there is nothing to recover and nothing to report.
     return [];
   }
 
@@ -100,8 +92,6 @@ export function clearHistory(): HistoryEntry[] {
   const store = storage();
   try {
     store?.removeItem(STORAGE_KEY);
-  } catch {
-    // As above: nothing useful to do about a storage that will not cooperate.
-  }
+  } catch {}
   return [];
 }

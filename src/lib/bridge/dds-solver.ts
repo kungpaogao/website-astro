@@ -73,9 +73,6 @@ export interface CardScore {
 
 /**
  * Ranks every legal card for the player on turn.
- *
- * Scores count tricks for the side on play, so higher is always better for the
- * player choosing.
  */
 export function solvePosition(dds: Dds, position: Position): CardScore[] {
   const future = dds.SolveBoardPBN(toDealPbn(position), -1, 3, 0);

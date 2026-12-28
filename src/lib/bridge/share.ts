@@ -1,10 +1,6 @@
 /**
  * Packing a finished board into a URL.
  *
- * There are 52!/(13!)^4 ≈ 5.36e28 distinct deals, so a deal needs about 95 bits
- * of information — small enough that a whole board, auction and play included,
- * fits comfortably in a link.
- *
  * The layout below spends a little more than the theoretical minimum in exchange
  * for being obvious to read:
  *
@@ -56,10 +52,6 @@ export interface BoardRecord {
   /** Cards in the order played. Empty when the board was passed out. */
   trace: Card[];
 }
-
-// --------------------------------------------------------------------------
-// Bit level plumbing
-// --------------------------------------------------------------------------
 
 class BitWriter {
   #bytes: number[] = [];
@@ -133,10 +125,6 @@ function fromBase64Url(text: string): Uint8Array {
   return bytes;
 }
 
-// --------------------------------------------------------------------------
-// Calls
-// --------------------------------------------------------------------------
-
 function callCode(call: Call): number {
   if (call.kind === "pass") return 0;
   if (call.kind === "double") return 1;
@@ -165,10 +153,6 @@ function orderedLegalPlays(state: PlayState): Card[] {
   return legalPlays(state, seatToPlay(state)).sort((a, b) => a - b);
 }
 
-// --------------------------------------------------------------------------
-// Encode and decode
-// --------------------------------------------------------------------------
-
 export function encodeBoard(record: BoardRecord): string {
   const writer = new BitWriter();
   writer.write(VERSION, 4);
@@ -176,7 +160,6 @@ export function encodeBoard(record: BoardRecord): string {
   writer.write(record.dealer, 2);
   writer.write(record.vulnerability, 2);
 
-  // Two bits per card naming the seat that holds it.
   const seatOf = new Map<Card, Seat>();
   SEATS.forEach((seat) => {
     for (const card of record.hands[seat]) seatOf.set(card, seat);

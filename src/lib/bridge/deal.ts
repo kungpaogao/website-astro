@@ -51,10 +51,7 @@ export function dealerForBoard(boardNumber: number): Seat {
   return ((boardNumber - 1) % 4) as Seat;
 }
 
-/**
- * Standard duplicate vulnerability cycle, which repeats every sixteen boards.
- * Indexed by (board - 1) % 16.
- */
+/** Standard duplicate vulnerability cycle, repeating every sixteen boards. */
 const VULNERABILITY_CYCLE: Vulnerability[] = [
   Vulnerability.None,
   Vulnerability.NorthSouth,

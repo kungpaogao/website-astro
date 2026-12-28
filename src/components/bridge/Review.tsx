@@ -1,7 +1,3 @@
-/**
- * The post mortem panel: what the bidding was worth, and which cards cost tricks.
- */
-
 import clsx from "clsx";
 import { createSignal, For, Show, type Component, type JSX } from "solid-js";
 import {
@@ -26,10 +22,6 @@ import { Replay } from "./Replay";
 import { HistoryTable } from "./History";
 
 /**
- * A block of the post mortem. The review is a long read, so it runs flush with
- * the page rather than sitting in boxes — headings and spacing do the dividing,
- * and the text keeps the full width instead of losing it to panel padding.
- *
  * The heading matches an h2 in `prose.css`, so the review reads like a blog
  * post. It is spelled out here rather than inherited from `.prose`, whose list
  * and table rules would take over the notes and the double dummy grid.
@@ -126,11 +118,8 @@ export const Review: Component<{
   record?: BoardRecord;
   /** Link that reopens this exact board, deal, auction and play included. */
   shareUrl?: string;
-  /** How this board got here: dealt at the table, opened from a link, or revisited. */
   origin: "dealt" | "link" | "history";
-  /** Boards played in this browser, most recent first. */
   history: HistoryEntry[];
-  /** The code of the board on screen, so its own row is not a link back to it. */
   currentCode?: string;
   onOpenBoard: (code: string) => void;
   onClearHistory: () => void;
