@@ -27,17 +27,13 @@ import {
   partnerOf,
   SEAT_NAMES,
   Strain,
+  STRAIN_SYMBOLS,
   STRAINS,
   Seat,
   SUIT_SYMBOLS,
   type Card,
 } from "./cards";
-import {
-  isVulnerable,
-  VULNERABILITY_NAMES,
-  type Hands,
-  type Vulnerability,
-} from "./deal";
+import { isVulnerable, type Hands, type Vulnerability } from "./deal";
 import {
   analysePlay,
   doubleDummyTable,
@@ -87,7 +83,10 @@ export interface PlayNote {
   /** Cards that would have been at least as good, double dummy. */
   best: Card[];
   tricksLost: number;
-  explanation: string;
+  /** What was played, and what would have been better. */
+  mistake: string;
+  /** What to do instead. Empty when nothing useful can be said. */
+  advice: string;
 }
 
 export interface PlayReview {
@@ -176,7 +175,6 @@ function reviewBidding(
   seat: Seat,
   table: DoubleDummyTable,
   vulnerability: Vulnerability,
-  par: { score: number; contracts: string[] },
   contract: Contract | undefined,
   declarerTricks: number,
 ): BiddingReview {
@@ -231,7 +229,6 @@ function reviewBidding(
     actual,
     contract,
     seat,
-    par,
     notes,
     combinedHcp,
     closing,
@@ -245,58 +242,64 @@ function biddingSummary(
   actual: ContractOption | undefined,
   contract: Contract | undefined,
   seat: Seat,
-  par: { score: number; contracts: string[] },
   notes: BiddingNote[],
   combinedHcp: number,
   closing: { seat: Seat; call: Call } | undefined,
 ): string {
-  const parText = par.contracts.length
-    ? `Par on this board is ${par.contracts.join(" or ")} for ${par.score >= 0 ? "+" : ""}${par.score} to North-South.`
-    : "";
+  if (!best) return "Your side could not make any contract on this deal.";
 
+  const target = contractToString(best.contract);
   if (!contract) {
-    if (best) {
-      return `The board was passed out. ${contractToString(best.contract)} was there for the taking — worth ${best.score} points. ${parText}`;
-    }
-    return `The board was passed out, and neither side could make anything. ${parText}`;
-  }
-
-  if (!best) {
-    return `Your side had no making contract on this deal, so defending was the right idea. ${parText}`;
+    return "The board was passed out.";
   }
 
   const ours = isSameSide(contract.declarer, seat);
   const reached = contractToString(contract);
-  const target = contractToString(best.contract);
 
   if (ours && reached === target) {
-    return `The auction landed on ${reached}, which is exactly the best contract available to your side. ${parText}`;
+    return `You reached ${reached}, the best contract for your side.`;
   }
 
   if (!ours) {
-    return `The opponents played ${reached}. Your side could have made ${target} for ${best.score}. ${parText}`;
+    return `The opponents won the auction with ${reached}.`;
   }
 
   const gap = actual ? best.score - actual.score : 0;
   if (gap <= 0) {
-    return `You played ${reached} and did at least as well as the ${target} the cards were worth. ${parText}`;
+    return `You played ${reached} and scored at least as well as ${target} would have.`;
   }
 
-  const worth = `worth ${gap} more points (${imps(gap)} IMPs)`;
+  const worth = `${gap} more points (${imps(gap)} IMPs)`;
 
   // Every one of your calls matching the reference bidder while the auction
-  // still stopped short is not a contradiction, and calling the better contract
-  // "the better spot" would imply a mistake that the notes below then deny.
+  // still stopped short is not a contradiction, and saying that you missed "a
+  // better contract" would imply a mistake that the notes below then deny.
   // Name what actually closed the auction instead — usually partner — and let
   // the combined point count explain the rest.
   if (notes.length > 0 && notes.every((note) => note.agreed)) {
     const closedBy = closing
-      ? `${closing.seat === seat ? "your own" : "partner's"} ${callToString(closing.call)} ended the auction`
-      : `the auction ended`;
-    return `You played ${reached}, and every call of yours was standard. ${target} is cold with all four hands face up — ${worth} — but ${closedBy} with ${combinedHcp} HCP between the two of you. ${parText}`;
+      ? ` ${closing.seat === seat ? "Your" : "Partner's"} ${callToString(closing.call)} ended the auction with ${combinedHcp} HCP between you.`
+      : "";
+    return `You played ${reached}, and all your calls were standard.${closedBy} With all four hands visible, ${target} makes, for ${worth}.`;
   }
 
-  return `You played ${reached}; ${target} was the better spot, ${worth}. ${parText}`;
+  return `You played ${reached}, but ${target} was a better contract, worth ${worth}.`;
+}
+
+/** Turns the solver's notation, such as `5D*-EW-2`, into `5♦X by East-West, down 2`. */
+export function parContractText(contract: string): string {
+  const match = /^(\d)([SHDCN])(\*?)-([NESW]+)([+-]\d+)?$/.exec(contract);
+  if (!match) return contract;
+  const [, level, strain, doubled, side, result = ""] = match;
+  const symbol = STRAIN_SYMBOLS["SHDCN".indexOf(strain) as Strain];
+  const seats = [...side]
+    .map((seat) => SEAT_NAMES["NESW".indexOf(seat) as Seat])
+    .join("-");
+  const count = result.slice(1);
+  const outcome = result.startsWith("-")
+    ? `, down ${count}`
+    : result && ` with ${count} overtrick${count === "1" ? "" : "s"}`;
+  return `${level}${symbol}${doubled && "X"} by ${seats}${outcome}`;
 }
 
 /** Where in the trick a card was played, which drives most of the advice. */
@@ -308,78 +311,56 @@ function positionInTrick(
   ];
 }
 
-function explainCard(
+/** Short advice for the position, or nothing when only the facts are certain. */
+function adviceFor(
   state: PlayState,
   card: Card,
   best: Card[],
-  tricksLost: number,
   contract: Contract,
-  /** How to name the player, e.g. "You" or "You, from dummy,". */
-  who: string,
 ): string {
-  const seat = nextSeat(state.current.leader, state.current.cards.length);
   const trump = trumpSuit(contract);
   const where = positionInTrick(state);
   const played = cardName(card);
-  const alternatives = best.map(cardName).join(" or ");
-  const cost = tricksLost === 1 ? "a trick" : `${tricksLost} tricks`;
-  const sameSuit = best.filter((option) => cardSuit(option) === cardSuit(card));
-  const declaring = isSameSide(seat, contract.declarer);
+  const better = best.find((option) => cardSuit(option) === cardSuit(card));
+  const isHigher = better !== undefined && cardRank(better) > cardRank(card);
 
-  const detail = (() => {
-    if (where === "lead") {
-      if (sameSuit.length > 0) {
-        const higher = cardRank(sameSuit[0]) > cardRank(card);
-        return higher
-          ? `From this holding the right card to lead is the ${cardName(sameSuit[0])} — leading low lets the defense win a trick cheaply.`
-          : `Leading the ${cardName(sameSuit[0])} keeps the suit under control; the ${played} burns a high card that was worth a trick on its own.`;
-      }
-      const suit = cardSuit(best[0]);
-      if (trump !== undefined && suit === trump) {
-        return `A trump lead was the winner here — it cuts down the ruffs ${declaring ? "the defense" : "declarer"} was relying on.`;
-      }
-      return `${SUIT_SYMBOLS[suit]} was the suit to attack; switching there sets up the tricks before ${declaring ? "the defense" : "declarer"} can get organized.`;
+  if (where === "lead") {
+    if (better !== undefined) {
+      return isHigher
+        ? `Lead the ${cardName(better)}. A lower card gives the other side a cheap trick.`
+        : `Lead the ${cardName(better)} and keep the ${played}.`;
     }
+    const suit = cardSuit(best[0]);
+    return suit === trump
+      ? "Lead a trump to limit the other side's ruffs."
+      : `${SUIT_SYMBOLS[suit]} was the suit to lead.`;
+  }
 
+  if (better !== undefined) {
     if (where === "second") {
-      if (sameSuit.length > 0 && cardRank(sameSuit[0]) < cardRank(card)) {
-        return `Second hand normally plays low — the ${played} was going to be beaten anyway, and playing it early gave up a guard.`;
-      }
-      if (sameSuit.length > 0) {
-        return `This is the position to rise with the ${cardName(sameSuit[0])} rather than duck.`;
-      }
+      return isHigher
+        ? `Second hand usually plays low, but here you need the ${cardName(better)}.`
+        : `Second hand usually plays low. Keep the ${played} for later.`;
     }
+    if (where === "third" && isHigher) {
+      return `Third hand usually plays high. The ${cardName(better)} forces out a higher card or wins the trick.`;
+    }
+  }
 
-    if (where === "third") {
-      if (sameSuit.length > 0 && cardRank(sameSuit[0]) > cardRank(card)) {
-        return `Third hand high: the ${cardName(sameSuit[0])} is needed to force out the higher card and promote partner's holding.`;
-      }
-    }
-
-    if (
-      trump !== undefined &&
-      cardSuit(card) === trump &&
-      !best.some((option) => cardSuit(option) === trump)
-    ) {
-      return `Ruffing here was wasted — that trump was a natural trick, and discarding keeps it.`;
-    }
-    if (
-      trump !== undefined &&
-      best.some((option) => cardSuit(option) === trump) &&
-      cardSuit(card) !== trump
-    ) {
-      return `Ruffing with the ${cardName(best.find((option) => cardSuit(option) === trump)!)} wins the trick outright.`;
-    }
-    if (cardSuit(card) !== cardSuit(state.current.cards[0] ?? card)) {
-      return `The discard is the problem: that card was a winner later, and there was a spare one to throw instead.`;
-    }
-    if (sameSuit.length > 0 && cardRank(sameSuit[0]) < cardRank(card)) {
-      return `Keeping the ${played} and playing the ${cardName(sameSuit[0])} costs nothing now and leaves the higher card guarding the suit.`;
-    }
-    return `The ${alternatives} keeps the position intact.`;
-  })();
-
-  return `${who} played ${played} — ${alternatives} was worth ${cost} more. ${detail}`;
+  const ruff = best.find((option) => cardSuit(option) === trump);
+  if (cardSuit(card) === trump && ruff === undefined) {
+    return "Do not ruff here. Discard and keep the trump.";
+  }
+  if (cardSuit(card) !== trump && ruff !== undefined) {
+    return `Ruff with the ${cardName(ruff)}.`;
+  }
+  if (cardSuit(card) !== cardSuit(state.current.cards[0])) {
+    return `This was the wrong discard. Keep the ${played}.`;
+  }
+  if (better !== undefined && !isHigher) {
+    return `Play the ${cardName(better)} and keep the ${played}.`;
+  }
+  return "";
 }
 
 function reviewPlay(
@@ -442,23 +423,17 @@ function reviewPlay(
       card: trace[ply],
       best,
       tricksLost: lost,
-      explanation: explainCard(
-        state,
-        trace[ply],
-        best,
-        lost,
-        contract,
-        // Naming the seat rather than comparing against your own keeps the
-        // wording right when you were dummy and played declarer's hand.
-        player === dummy ? "You, from dummy," : "You",
-      ),
+      // Naming the seat rather than comparing against your own keeps the
+      // wording right when you were dummy and played declarer's hand.
+      mistake: `You played the ${cardName(trace[ply])}${player === dummy ? " from dummy" : ""}. The ${best.map(cardName).join(" or ")} was worth ${lost} more trick${lost === 1 ? "" : "s"}.`,
+      advice: adviceFor(state, trace[ply], best, contract),
     });
   }
 
   const summary =
     totalTricksLost === 0
-      ? `Flawless: every card you played held the double dummy value of the hand.`
-      : `You gave up ${totalTricksLost} trick${totalTricksLost === 1 ? "" : "s"} across ${notes.length} card${notes.length === 1 ? "" : "s"} compared with perfect play.`;
+      ? "No mistakes. None of your cards cost a trick."
+      : `Compared with perfect play, ${notes.length} card${notes.length === 1 ? "" : "s"} cost you ${totalTricksLost} trick${totalTricksLost === 1 ? "" : "s"}.`;
 
   return { notes, totalTricksLost, values, summary };
 }
@@ -492,7 +467,6 @@ export function analyseBoard(
     seat,
     table,
     vulnerability,
-    par,
     contract,
     declarerTricks,
   );
@@ -503,7 +477,7 @@ export function analyseBoard(
         notes: [],
         totalTricksLost: 0,
         values: [],
-        summary: `Nobody bid, so there were no cards to review.`,
+        summary: "Nobody bid, so there was no play.",
       };
 
   let score = 0;
@@ -531,13 +505,7 @@ export function analyseBoard(
     makeable,
     bidding,
     play,
-    headline: headlineFor(
-      contract,
-      declarerTricks,
-      makeable,
-      score,
-      vulnerability,
-    ),
+    headline: headlineFor(contract, declarerTricks, makeable),
   };
 }
 
@@ -545,10 +513,8 @@ function headlineFor(
   contract: Contract | undefined,
   declarerTricks: number,
   makeable: number,
-  score: number,
-  vulnerability: Vulnerability,
 ): string {
-  if (!contract) return "Passed out — no contract was reached.";
+  if (!contract) return "All four players passed.";
 
   const needed = contract.level + 6;
   const result = declarerTricks - needed;
@@ -561,10 +527,10 @@ function headlineFor(
 
   const perfect =
     makeable === declarerTricks
-      ? "which is exactly what the cards were worth"
+      ? ", the best the cards allow."
       : makeable > declarerTricks
-        ? `though ${makeable} tricks were available`
-        : `${declarerTricks - makeable} more than double dummy defense would allow`;
+        ? `. Perfect play makes ${makeable} tricks.`
+        : `, ${declarerTricks - makeable} more than perfect defense allows.`;
 
-  return `${contractToString(contract)} by ${SEAT_NAMES[contract.declarer]} ${outcome} (${perfect}). Your side scored ${score >= 0 ? "+" : ""}${score}, vulnerability ${VULNERABILITY_NAMES[vulnerability]}.`;
+  return `${contractToString(contract)} by ${SEAT_NAMES[contract.declarer]} ${outcome}${perfect}`;
 }

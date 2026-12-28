@@ -565,21 +565,21 @@ function openingCall(
   if (hand.hcp >= 22) {
     return {
       call: bid(2, Strain.Clubs),
-      reason: `${hand.hcp} HCP is far too strong for a one bid, so open an artificial, game forcing 2♣.`,
+      reason: `With ${hand.hcp} HCP, open 2♣. It is artificial and shows a very strong hand.`,
     };
   }
 
   if (hand.balanced && hand.hcp >= 20 && hand.hcp <= 21) {
     return {
       call: bid(2, Strain.NoTrump),
-      reason: `Balanced with ${hand.hcp} HCP — 2NT shows 20-21.`,
+      reason: `With a balanced ${hand.hcp} HCP, open 2NT (20-21).`,
     };
   }
 
   if (hand.balanced && hand.hcp >= 15 && hand.hcp <= 17) {
     return {
       call: bid(1, Strain.NoTrump),
-      reason: `Balanced with ${hand.hcp} HCP — a textbook 1NT opening (15-17).`,
+      reason: `With a balanced ${hand.hcp} HCP, open 1NT (15-17).`,
     };
   }
 
@@ -588,14 +588,11 @@ function openingCall(
   if (openable) {
     const suit = openingSuit(hand);
     const length = hand.lengths[suit];
-    const rationale = isMajor(suit)
-      ? `${length} card ${SUIT_SYMBOLS[suit]} suit`
-      : length >= 5
-        ? `${length} card ${SUIT_SYMBOLS[suit]} suit`
-        : `no five card suit, so open the better minor`;
+    const rationale =
+      length >= 5 ? `${length} ${SUIT_SYMBOLS[suit]}` : "no five card suit";
     return {
       call: bid(1, suit),
-      reason: `${hand.hcp} HCP with ${rationale} — open 1${SUIT_SYMBOLS[suit]}.`,
+      reason: `With ${hand.hcp} HCP and ${rationale}, open 1${SUIT_SYMBOLS[suit]}.`,
     };
   }
 
@@ -608,7 +605,7 @@ function openingCall(
       if (call && (level < 4 || isMajor(seven))) {
         return {
           call,
-          reason: `${hand.lengths[seven]} card ${SUIT_SYMBOLS[seven]} suit with only ${hand.hcp} HCP — preempt to take away their bidding room.`,
+          reason: `${hand.lengths[seven]} ${SUIT_SYMBOLS[seven]} and only ${hand.hcp} HCP: open high to take away the opponents' bidding room.`,
         };
       }
     }
@@ -624,7 +621,7 @@ function openingCall(
       if (call) {
         return {
           call,
-          reason: `A good six card ${SUIT_SYMBOLS[six]} suit with ${hand.hcp} HCP — a weak two describes the hand in one bid.`,
+          reason: `With a good six card ${SUIT_SYMBOLS[six]} suit and ${hand.hcp} HCP, open a weak two.`,
         };
       }
     }
@@ -635,13 +632,13 @@ function openingCall(
     const suit = openingSuit(hand);
     return {
       call: bid(1, suit),
-      reason: `In fourth seat the rule of fifteen (${hand.hcp} HCP + ${hand.lengths[Suit.Spades]} spades) says this is worth opening.`,
+      reason: `In fourth seat, open when HCP plus spades reach 15. You have ${hand.hcp} + ${hand.lengths[Suit.Spades]}.`,
     };
   }
 
   return {
     call: PASS,
-    reason: `Only ${hand.hcp} HCP with no long suit to preempt — pass.`,
+    reason: `With ${hand.hcp} HCP and no long suit to preempt, pass.`,
   };
 }
 
@@ -667,7 +664,7 @@ function respondToNotrump(
     if (call) {
       return {
         call,
-        reason: `Transfer to ${SUIT_SYMBOLS[longMajor]}: ${base}${STRAIN_SYMBOLS[transferStrain]} asks partner to bid ${SUIT_SYMBOLS[longMajor]} so the strong hand stays hidden.`,
+        reason: `${base}${STRAIN_SYMBOLS[transferStrain]} is a transfer. It asks partner to bid ${SUIT_SYMBOLS[longMajor]}, so the strong hand stays hidden.`,
       };
     }
   }
@@ -681,7 +678,7 @@ function respondToNotrump(
     if (call) {
       return {
         call,
-        reason: `Stayman: ${base}♣ asks for a four card major before settling on notrump.`,
+        reason: `${base}♣ is Stayman. It asks partner for a four card major.`,
       };
     }
   }
@@ -691,7 +688,7 @@ function respondToNotrump(
     if (call)
       return {
         call,
-        reason: `Enough combined strength for a small slam in notrump.`,
+        reason: `${hand.hcp} HCP opposite partner's notrump is enough for a small slam.`,
       };
   }
 
@@ -700,7 +697,7 @@ function respondToNotrump(
     if (call) {
       return {
         call,
-        reason: `${hand.hcp} HCP opposite a notrump opening is enough for game — bid 3NT.`,
+        reason: `${hand.hcp} HCP opposite partner's notrump is enough for game.`,
       };
     }
   }
@@ -710,14 +707,14 @@ function respondToNotrump(
     if (call) {
       return {
         call,
-        reason: `${hand.hcp} HCP is invitational — raise and let partner decide about game.`,
+        reason: `With ${hand.hcp} HCP, invite game. Partner accepts with a maximum.`,
       };
     }
   }
 
   return {
     call: PASS,
-    reason: `Only ${hand.hcp} HCP — there is no game, so leave partner in a good contract.`,
+    reason: `${hand.hcp} HCP is not enough for game, so leave partner in notrump.`,
   };
 }
 
@@ -745,19 +742,19 @@ function respondToSuitOpening(
         if (call)
           return {
             call,
-            reason: `A positive response showing ${hand.hcp} HCP and a real suit.`,
+            reason: `With ${hand.hcp} HCP and a good suit, make a positive response.`,
           };
       }
       const waiting = at(auction, 2, Strain.Diamonds);
       if (waiting) {
         return {
           call: waiting,
-          reason: `2♦ is the standard waiting response — it says nothing and lets partner describe.`,
+          reason: `2♦ is the waiting response. It says nothing about your hand and lets partner describe theirs.`,
         };
       }
       return {
         call: PASS,
-        reason: `Partner's 2♣ is strong and will bid again, so pass shows ${hand.hcp} HCP with nothing to add.`,
+        reason: `Partner will bid again after 2♣, so you can pass with nothing to add.`,
       };
     }
 
@@ -767,25 +764,25 @@ function respondToSuitOpening(
       if (game && hand.hcp >= 17) {
         return {
           call: game,
-          reason: `${hand.hcp} HCP opposite a preempt with ${support} card support — take the shot at game.`,
+          reason: `${hand.hcp} HCP and ${support} card support is enough for game opposite a preempt.`,
         };
       }
       if (call)
         return {
           call,
-          reason: `Support with extra values, so raise the preempt.`,
+          reason: `You have support and extra strength, so raise the preempt.`,
         };
     }
     return {
       call: PASS,
-      reason: `Partner has described a weak hand with a long suit; ${hand.hcp} HCP is not enough to move.`,
+      reason: `Partner has a weak hand with a long suit, and ${hand.hcp} HCP is not enough to bid on.`,
     };
   }
 
   if (hand.hcp < 6) {
     return {
       call: PASS,
-      reason: `Fewer than 6 HCP — pass and let partner play at a low level.`,
+      reason: `A response needs about 6 HCP. You have ${hand.hcp}.`,
     };
   }
 
@@ -796,7 +793,7 @@ function respondToSuitOpening(
       if (call) {
         return {
           call,
-          reason: `${support} card support and ${supportPoints} support points — bid the game directly.`,
+          reason: `With ${support} card support and ${supportPoints} support points, bid game.`,
         };
       }
     }
@@ -805,7 +802,7 @@ function respondToSuitOpening(
       if (call) {
         return {
           call,
-          reason: `A limit raise: ${support} card support with ${supportPoints} support points invites game.`,
+          reason: `With ${support} card support and ${supportPoints} support points, a jump raise invites game.`,
         };
       }
     }
@@ -813,7 +810,7 @@ function respondToSuitOpening(
     if (call) {
       return {
         call,
-        reason: `${support} card support with ${supportPoints} support points — a simple raise shows 6-9.`,
+        reason: `With ${support} card support and ${supportPoints} support points, make a simple raise (6-9).`,
       };
     }
   }
@@ -829,7 +826,7 @@ function respondToSuitOpening(
     const suit = oneLevel[0];
     return {
       call: at(auction, 1, suit)!,
-      reason: `Show the ${hand.lengths[suit]} card ${SUIT_SYMBOLS[suit]} suit at the one level — it costs nothing and may find a better fit.`,
+      reason: `Show your ${hand.lengths[suit]} ${SUIT_SYMBOLS[suit]} while you can still do it at the one level.`,
     };
   }
 
@@ -839,7 +836,7 @@ function respondToSuitOpening(
     if (call && suit !== openedSuit) {
       return {
         call,
-        reason: `${hand.hcp} HCP is worth a ${call.level === 2 ? "two" : "three"} level response, showing ${hand.lengths[suit]} ${SUIT_SYMBOLS[suit]}.`,
+        reason: `${hand.hcp} HCP is enough to show your ${hand.lengths[suit]} ${SUIT_SYMBOLS[suit]} at the ${call.level === 2 ? "two" : "three"} level.`,
       };
     }
   }
@@ -849,7 +846,7 @@ function respondToSuitOpening(
     if (call)
       return {
         call,
-        reason: `${support} card support for partner's minor with a weak hand — raise to show the fit.`,
+        reason: `With a weak hand and ${support} cards in partner's minor, raise.`,
       };
   }
 
@@ -866,7 +863,7 @@ function respondToSuitOpening(
     if (call)
       return {
         call,
-        reason: `${support} card support for partner's minor with ${hand.hcp} HCP — a jump raise invites game.`,
+        reason: `With ${support} cards in partner's minor and ${hand.hcp} HCP, a jump raise invites game.`,
       };
   }
 
@@ -875,24 +872,27 @@ function respondToSuitOpening(
     if (call)
       return {
         call,
-        reason: `${hand.hcp} HCP, balanced, no major fit — 3NT is the practical game.`,
+        reason: `With a balanced ${hand.hcp} HCP and no major fit, bid 3NT.`,
       };
   }
   if (hand.hcp >= 11 && hand.balanced) {
     const call = at(auction, 2, Strain.NoTrump);
     if (call)
-      return { call, reason: `${hand.hcp} HCP balanced — 2NT invites game.` };
+      return {
+        call,
+        reason: `A balanced ${hand.hcp} HCP is enough to invite game with 2NT.`,
+      };
   }
 
   const call = at(auction, 1, Strain.NoTrump);
   if (call) {
     return {
       call,
-      reason: `${hand.hcp} HCP with no fit and nothing to bid at the one level — 1NT keeps the auction open.`,
+      reason: `With ${hand.hcp} HCP, no fit and no suit to show at the one level, bid 1NT.`,
     };
   }
 
-  return { call: PASS, reason: `Nothing convenient to bid at this level.` };
+  return { call: PASS, reason: `No bid at this level describes your hand.` };
 }
 
 // --------------------------------------------------------------------------
@@ -942,7 +942,7 @@ function notrumpOpenerRebid(
     if (call) {
       return {
         call,
-        reason: `Partner transferred, so I am obliged to bid ${SUIT_SYMBOLS[target]} and let the strong hand stay concealed.`,
+        reason: `Partner's bid is a transfer, so you must bid ${SUIT_SYMBOLS[target]}.`,
       };
     }
   }
@@ -957,7 +957,7 @@ function notrumpOpenerRebid(
       if (call) {
         return {
           call,
-          reason: `Answering Stayman: I do have four ${SUIT_SYMBOLS[suit]}.`,
+          reason: `Partner's Stayman asks for a four card major, and you have one in ${SUIT_SYMBOLS[suit]}.`,
         };
       }
     }
@@ -965,7 +965,7 @@ function notrumpOpenerRebid(
     if (denial) {
       return {
         call: denial,
-        reason: `Answering Stayman: ${base}♦ denies a four card major.`,
+        reason: `Partner's Stayman asks for a four card major. ${base}♦ says you have none.`,
       };
     }
   }
@@ -1005,7 +1005,7 @@ function notrumpResponderRebid(
       if (call) {
         return {
           call,
-          reason: `With ${length} ${SUIT_SYMBOLS[target]} and ${hand.hcp} HCP the eight card fit is certain — bid the game.`,
+          reason: `With ${length} ${SUIT_SYMBOLS[target]} you have an eight card fit, and ${hand.hcp} HCP is enough for game.`,
         };
       }
     }
@@ -1014,7 +1014,7 @@ function notrumpResponderRebid(
       if (call) {
         return {
           call,
-          reason: `${hand.hcp} HCP is enough for game; 3NT lets partner choose between notrump and my five card ${SUIT_SYMBOLS[target]}.`,
+          reason: `${hand.hcp} HCP is enough for game. 3NT lets partner choose between notrump and ${SUIT_SYMBOLS[target]}.`,
         };
       }
     }
@@ -1023,12 +1023,12 @@ function notrumpResponderRebid(
       if (call)
         return {
           call,
-          reason: `${hand.hcp} HCP is invitational — 2NT asks partner to bid on with a maximum.`,
+          reason: `With ${hand.hcp} HCP, invite game. Partner accepts with a maximum.`,
         };
     }
     return {
       call: PASS,
-      reason: `Only ${hand.hcp} HCP, so stop in the ${SUIT_SYMBOLS[target]} partscore where the trump fit will take more tricks than notrump.`,
+      reason: `${hand.hcp} HCP is not enough for game, so stop in ${SUIT_SYMBOLS[target]}.`,
     };
   }
 
@@ -1047,7 +1047,7 @@ function notrumpResponderRebid(
         if (call) {
           return {
             call,
-            reason: `Stayman found the ${SUIT_SYMBOLS[shown]} fit and we have the values — bid the major suit game.`,
+            reason: `Stayman found a ${SUIT_SYMBOLS[shown]} fit, and ${hand.hcp} HCP is enough for game.`,
           };
         }
       }
@@ -1055,12 +1055,12 @@ function notrumpResponderRebid(
       if (call) {
         return {
           call,
-          reason: `An eight card ${SUIT_SYMBOLS[shown]} fit with ${hand.hcp} HCP — invite game.`,
+          reason: `With a ${SUIT_SYMBOLS[shown]} fit and ${hand.hcp} HCP, invite game.`,
         };
       }
       return {
         call: PASS,
-        reason: `We have the ${SUIT_SYMBOLS[shown]} fit, but ${hand.hcp} HCP is not enough for game.`,
+        reason: `You have a ${SUIT_SYMBOLS[shown]} fit, but ${hand.hcp} HCP is not enough for game.`,
       };
     }
     if (hand.hcp >= gameGoing) {
@@ -1068,7 +1068,7 @@ function notrumpResponderRebid(
       if (call)
         return {
           call,
-          reason: `No major fit, but ${hand.hcp} HCP is enough for 3NT.`,
+          reason: `You have no major fit, but ${hand.hcp} HCP is enough for 3NT.`,
         };
     }
     if (hand.hcp >= invitational) {
@@ -1076,10 +1076,13 @@ function notrumpResponderRebid(
       if (call)
         return {
           call,
-          reason: `No fit and only ${hand.hcp} HCP — invite with 2NT.`,
+          reason: `With no major fit and ${hand.hcp} HCP, invite game with 2NT.`,
         };
     }
-    return { call: PASS, reason: `No major fit and not enough for game.` };
+    return {
+      call: PASS,
+      reason: `You have no major fit and not enough for game.`,
+    };
   }
 
   return undefined;
@@ -1108,7 +1111,7 @@ function chooseContract(
     if (call)
       return {
         call,
-        reason: `The partnership has at least ${combinedMin} points — enough for a grand slam.`,
+        reason: `Your side has at least ${combinedMin} points, enough for a grand slam.`,
       };
   }
 
@@ -1117,7 +1120,7 @@ function chooseContract(
     if (call)
       return {
         call,
-        reason: `At least ${combinedMin} combined points — bid the small slam.`,
+        reason: `Your side has at least ${combinedMin} points, enough for a small slam.`,
       };
   }
 
@@ -1127,7 +1130,7 @@ function chooseContract(
       if (call) {
         return {
           call,
-          reason: `An eight card ${SUIT_SYMBOLS[fit]} fit with about ${combinedMin} combined points — bid the major suit game.`,
+          reason: `You have an eight card ${SUIT_SYMBOLS[fit]} fit and about ${combinedMin} points together, enough for game.`,
         };
       }
     }
@@ -1135,7 +1138,7 @@ function chooseContract(
     if (notrump && hand.balanced) {
       return {
         call: notrump,
-        reason: `About ${combinedMin} combined points with no major fit — 3NT is the cheapest game.`,
+        reason: `You have about ${combinedMin} points together and no major fit, so 3NT is the easiest game.`,
       };
     }
     if (fit !== undefined && combinedMin >= MINOR_GAME_POINTS) {
@@ -1143,13 +1146,13 @@ function chooseContract(
       if (call)
         return {
           call,
-          reason: `A minor suit game needs eleven tricks, and ${combinedMin} combined points is enough.`,
+          reason: `${combinedMin} points together is enough for game in a minor, which needs eleven tricks.`,
         };
     }
     if (notrump) {
       return {
         call: notrump,
-        reason: `About ${combinedMin} combined points — take the shot at 3NT.`,
+        reason: `About ${combinedMin} points together is enough to try 3NT.`,
       };
     }
   }
@@ -1188,7 +1191,7 @@ function strongClubRebid(
     if (call && call.level <= 4)
       return {
         call,
-        reason: `Now I show the real suit behind 2♣: ${hand.lengths[suit]} ${SUIT_SYMBOLS[suit]}. We are going to game.`,
+        reason: `Now show the suit behind your 2♣: ${hand.lengths[suit]} ${SUIT_SYMBOLS[suit]}. The auction must continue to game.`,
       };
   }
   const call =
@@ -1197,7 +1200,7 @@ function strongClubRebid(
   if (!call || call.level > 3) return undefined;
   return {
     call,
-    reason: `No long suit to show after 2♣, so ${call.level}NT describes ${hand.hcp} HCP.`,
+    reason: `Bid notrump to show ${hand.hcp} HCP and no suit to insist on.`,
   };
 }
 
@@ -1222,7 +1225,7 @@ function answerNegativeDouble(
     if (call)
       return {
         call,
-        reason: `Partner's double asks for the unbid suits, and I have ${hand.lengths[unbid[0]]} ${SUIT_SYMBOLS[unbid[0]]}.`,
+        reason: `Partner's double asks for the unbid suits, and you have ${hand.lengths[unbid[0]]} ${SUIT_SYMBOLS[unbid[0]]}.`,
       };
   }
   const strain =
@@ -1233,7 +1236,7 @@ function answerNegativeDouble(
   if (!call || call.level > 3) return undefined;
   return {
     call,
-    reason: `Partner's double asks me to bid, and I have no four card unbid suit — ${call.level}${STRAIN_SYMBOLS[strain]} is the cheapest description.`,
+    reason: `Partner's double asks for the unbid suits. You have no four card suit to show, so bid ${call.level}${STRAIN_SYMBOLS[strain]}.`,
   };
 }
 
@@ -1251,21 +1254,21 @@ function answerForcingSuit(
     if (call && call.level <= (isMajor(suit) ? 4 : 5))
       return {
         call,
-        reason: `Partner's ${SUIT_SYMBOLS[suit]} is forcing, and ${hand.lengths[suit]} cards make an eight card fit.`,
+        reason: `Partner's ${SUIT_SYMBOLS[suit]} is forcing, and your ${hand.lengths[suit]} cards make a fit.`,
       };
   }
   const notrump = cheapest(auction, Strain.NoTrump);
   if (notrump && notrump.level <= 3)
     return {
       call: notrump,
-      reason: `Partner's ${SUIT_SYMBOLS[suit]} is forcing, so I cannot pass — ${notrump.level}NT shows a minimum with nothing better to say.`,
+      reason: `Partner's ${SUIT_SYMBOLS[suit]} is forcing, so you cannot pass. ${notrump.level}NT shows a minimum.`,
     };
   if (openedSuit === undefined) return undefined;
   const call = cheapest(auction, openedSuit);
   if (!call || call.level > 4) return undefined;
   return {
     call,
-    reason: `Partner's ${SUIT_SYMBOLS[suit]} is forcing, so I go back to my ${SUIT_SYMBOLS[openedSuit]}.`,
+    reason: `Partner's ${SUIT_SYMBOLS[suit]} is forcing, so you cannot pass. Go back to your ${SUIT_SYMBOLS[openedSuit]}.`,
   };
 }
 
@@ -1297,12 +1300,12 @@ function openerRebid(
       if (answer) return answer;
       return {
         call: PASS,
-        reason: `Partner doubled and I have nothing to add, so we defend.`,
+        reason: `Partner doubled and you have nothing to add, so defend.`,
       };
     }
     return {
       call: PASS,
-      reason: `Partner could not act, so there is no reason to bid again.`,
+      reason: `Partner passed, so there is no reason to bid again.`,
     };
   }
 
@@ -1322,7 +1325,7 @@ function openerRebid(
   if (isNotrumpOpening) {
     return {
       call: PASS,
-      reason: `${hand.hcp} HCP opposite at least ${partner.range.min} is not enough for game — pass.`,
+      reason: `Partner showed at least ${partner.range.min} HCP. With your ${hand.hcp}, that is not enough for game.`,
     };
   }
 
@@ -1341,7 +1344,7 @@ function openerRebid(
     if (call && hand.hcp >= 16) {
       return {
         call,
-        reason: `Partner raised, and ${hand.hcp} HCP is more than a minimum — invite game.`,
+        reason: `Partner raised, and ${hand.hcp} HCP is more than a minimum, so invite game.`,
       };
     }
   }
@@ -1354,7 +1357,7 @@ function openerRebid(
     if (call) {
       return {
         call,
-        reason: `${hand.lengths[partnerSuit]} card support for ${SUIT_SYMBOLS[partnerSuit]} with ${supportPoints} points — ${levels > 0 ? "jump to show the extras" : "a simple raise shows a minimum"}.`,
+        reason: `With ${hand.lengths[partnerSuit]} card support and ${supportPoints} support points, ${levels > 0 ? "jump to show extra strength" : "make a simple raise"}.`,
       };
     }
   }
@@ -1371,8 +1374,8 @@ function openerRebid(
       return {
         call,
         reason: extras
-          ? `Six ${SUIT_SYMBOLS[openedSuit]} and ${hand.hcp} HCP, so I bid the suit again above a minimum.`
-          : `Repeating ${SUIT_SYMBOLS[openedSuit]} shows the sixth card and a minimum opening.`,
+          ? `With ${hand.lengths[openedSuit]} ${SUIT_SYMBOLS[openedSuit]} and ${hand.hcp} HCP, bid the suit again and show extra strength.`
+          : `Bid ${SUIT_SYMBOLS[openedSuit]} again to show a sixth card and a minimum opening.`,
       };
     }
   }
@@ -1394,7 +1397,7 @@ function openerRebid(
       if (call.level <= 2) {
         return {
           call,
-          reason: `Showing a second suit: ${hand.lengths[suit]} cards in ${SUIT_SYMBOLS[suit]}${isReverse ? ` with ${hand.hcp} HCP, enough for a reverse` : ""}.`,
+          reason: `Show your second suit, ${hand.lengths[suit]} ${SUIT_SYMBOLS[suit]}.${isReverse ? ` This order shows extra strength, and ${hand.hcp} HCP is enough.` : ""}`,
         };
       }
     }
@@ -1407,14 +1410,14 @@ function openerRebid(
       if (call)
         return {
           call,
-          reason: `Balanced with ${hand.hcp} HCP — 2NT shows a hand too strong to open 1NT.`,
+          reason: `With a balanced ${hand.hcp} HCP, bid 2NT. It shows a hand too strong to open 1NT.`,
         };
     }
     const call = cheapest(auction, Strain.NoTrump);
     if (call && call.level === 1) {
       return {
         call,
-        reason: `Balanced minimum with ${hand.hcp} HCP — 1NT describes it exactly.`,
+        reason: `With a balanced minimum, bid 1NT.`,
       };
     }
   }
@@ -1436,7 +1439,7 @@ function openerRebid(
 
   return {
     call: PASS,
-    reason: `${hand.hcp} HCP opposite at least ${partner.range.min} makes ${combinedMin} — not enough for game, so pass.`,
+    reason: `Partner showed at least ${partner.range.min} HCP. With your ${hand.hcp}, that is not enough for game.`,
   };
 }
 
@@ -1471,7 +1474,7 @@ function responderRebid(
     if (call && call.level <= 3) {
       return {
         call,
-        reason: `${hand.lengths[partnerSuit]} card support with ${hand.hcp} HCP — raise to invite.`,
+        reason: `With ${hand.lengths[partnerSuit]} card support and ${hand.hcp} HCP, raise to invite game.`,
       };
     }
   }
@@ -1481,7 +1484,7 @@ function responderRebid(
     if (call && call.level <= 2) {
       return {
         call,
-        reason: `${hand.hcp} HCP balanced — invite game in notrump.`,
+        reason: `With a balanced ${hand.hcp} HCP, invite game in notrump.`,
       };
     }
   }
@@ -1491,7 +1494,7 @@ function responderRebid(
 
   return {
     call: PASS,
-    reason: `The partnership is only sure of ${combinedMin} points, which is short of game — pass.`,
+    reason: `Your side is only sure of ${combinedMin} points, which is not enough for game.`,
   };
 }
 
@@ -1529,7 +1532,7 @@ function overcall(
     if (call && call.level <= 2) {
       return {
         call,
-        reason: `Balanced ${hand.hcp} HCP with ${SUIT_SYMBOLS[theirSuit]} stopped — a ${call.level}NT overcall shows 15-18.`,
+        reason: `With a balanced ${hand.hcp} HCP and ${SUIT_SYMBOLS[theirSuit]} stopped, overcall ${call.level}NT (15-18).`,
       };
     }
   }
@@ -1541,7 +1544,7 @@ function overcall(
   ) {
     return {
       call: DOUBLE,
-      reason: `${hand.hcp} HCP, short in ${SUIT_SYMBOLS[theirSuit]} and support for the other suits — a takeout double asks partner to pick a suit.`,
+      reason: `With ${hand.hcp} HCP, few ${SUIT_SYMBOLS[theirSuit]} and support for the other suits, make a takeout double. It asks partner to pick a suit.`,
     };
   }
 
@@ -1552,7 +1555,7 @@ function overcall(
   ) {
     return {
       call: DOUBLE,
-      reason: `${hand.hcp} HCP is too strong for an overcall — double first, then bid again to show the extra strength.`,
+      reason: `${hand.hcp} HCP is too strong for an overcall. Double first, then bid again.`,
     };
   }
 
@@ -1565,7 +1568,7 @@ function overcall(
     if (hand.hcp >= needed && quality >= 8) {
       return {
         call,
-        reason: `A ${hand.lengths[suit]} card ${SUIT_SYMBOLS[suit]} suit with ${hand.hcp} HCP is worth an overcall at the ${call.level} level.`,
+        reason: `${hand.lengths[suit]} ${SUIT_SYMBOLS[suit]} and ${hand.hcp} HCP are enough to overcall at the ${call.level} level.`,
       };
     }
     // Preemptive jump overcall.
@@ -1574,7 +1577,7 @@ function overcall(
       if (jumped && jumped.level <= 3) {
         return {
           call: jumped,
-          reason: `A weak hand with ${hand.lengths[suit]} ${SUIT_SYMBOLS[suit]} — jump to crowd their auction.`,
+          reason: `With a weak hand and ${hand.lengths[suit]} ${SUIT_SYMBOLS[suit]}, jump to take away the opponents' bidding room.`,
         };
       }
     }
@@ -1582,7 +1585,7 @@ function overcall(
 
   return {
     call: PASS,
-    reason: `${hand.hcp} HCP with no good suit to show over their bidding — pass.`,
+    reason: `With ${hand.hcp} HCP, you have no good bid over the opponents.`,
   };
 }
 
@@ -1600,7 +1603,7 @@ function strongDoubleRebid(
   if (!call || call.level > 3) return undefined;
   return {
     call,
-    reason: `Bidding again after a double shows ${hand.hcp} HCP, too much for a simple overcall.`,
+    reason: `You doubled with ${hand.hcp} HCP. Bid again to show a hand too strong for an overcall.`,
   };
 }
 
@@ -1633,7 +1636,7 @@ function advance(
     if (call) {
       return {
         call,
-        reason: `Partner's double is takeout${isForced ? " and I must bid" : ""}: ${hand.lengths[suit]} ${SUIT_SYMBOLS[suit]} with ${hand.hcp} HCP.`,
+        reason: `Partner's takeout double asks for a suit${isForced ? ", and you must answer" : ""}. You have ${hand.lengths[suit]} ${SUIT_SYMBOLS[suit]} and ${hand.hcp} HCP.`,
       };
     }
   }
@@ -1647,7 +1650,7 @@ function advance(
       if (call) {
         return {
           call,
-          reason: `${hand.lengths[suit]} card support for partner's ${SUIT_SYMBOLS[suit]} with ${supportPoints} points.`,
+          reason: `With ${hand.lengths[suit]} card support and ${supportPoints} support points, raise partner's ${SUIT_SYMBOLS[suit]}.`,
         };
       }
     }
@@ -1659,7 +1662,7 @@ function advance(
 
   return {
     call: PASS,
-    reason: `Not enough to compete further with ${hand.hcp} HCP.`,
+    reason: `${hand.hcp} HCP is not enough to bid on.`,
   };
 }
 
@@ -1691,7 +1694,7 @@ function suggest(
     if (combinedMin < SLAM_POINTS) {
       return {
         call: PASS,
-        reason: `Our side is already in game and there is not enough for slam.`,
+        reason: `Your side is already in game and does not have enough for slam.`,
       };
     }
   }
@@ -1729,7 +1732,7 @@ function suggest(
 
   return {
     call: PASS,
-    reason: `Partner and I have described our hands; there is nothing more to say.`,
+    reason: `You have already described your hand, so there is nothing to add.`,
   };
 }
 
@@ -1759,7 +1762,7 @@ function competitiveRebid(
     if (call && call.level <= hand.lengths[suit] - 4) {
       return {
         call,
-        reason: `${hand.lengths[suit]} cards in ${SUIT_SYMBOLS[suit]} is too much playing strength to sell out — compete to ${call.level}${SUIT_SYMBOLS[suit]}.`,
+        reason: `${hand.lengths[suit]} ${SUIT_SYMBOLS[suit]} is too long to give up, so compete to ${call.level}${SUIT_SYMBOLS[suit]}.`,
       };
     }
   }
@@ -1772,7 +1775,7 @@ function competitiveRebid(
     if (call && call.level <= fitLength - 6 && call.level <= 3) {
       return {
         call,
-        reason: `We have at least a ${fitLength} card ${SUIT_SYMBOLS[fit]} fit, which is worth competing to the ${call.level} level.`,
+        reason: `With at least ${fitLength} ${SUIT_SYMBOLS[fit]} between you, compete to the ${call.level} level.`,
       };
     }
   }
@@ -1794,7 +1797,7 @@ export function suggestCall(
   try {
     suggestion = suggest(cards, auction, actualSeat);
   } catch {
-    suggestion = { call: PASS, reason: `Nothing clear to bid.` };
+    suggestion = { call: PASS, reason: `You have no clear bid.` };
   }
 
   if (!isLegalCall(auction, suggestion.call)) {

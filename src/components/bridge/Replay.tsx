@@ -172,11 +172,8 @@ export const Replay: Component<{
   };
 
   const caption = () => {
-    if (ply() === 0) return `Opening lead to come.`;
-    if (ply() === last()) {
-      const declaring = state().declarerTricks;
-      return `All thirteen tricks played: ${declaring} to declarer, ${13 - declaring} to the defense.`;
-    }
+    if (ply() === 0) return "Before the opening lead.";
+    if (ply() === last()) return "End of play.";
     const seat = nextSeat(state().current.leader, state().current.cards.length);
     return `${SEAT_NAMES[seat]} to play.`;
   };
@@ -242,7 +239,7 @@ export const Replay: Component<{
         <span class="tabular-nums">
           Trick {trickNumber()} of 13 · card {ply()} of {last()}
         </span>{" "}
-        · declarer {state().declarerTricks} — defense {state().defenderTricks} ·{" "}
+        · declarer {state().declarerTricks}, defense {state().defenderTricks} ·{" "}
         {caption()}
         <Show when={latestCard()}>
           {(card) => (
@@ -261,7 +258,7 @@ export const Replay: Component<{
       <Show when={note()}>
         {(entry) => (
           <p class="border-l-2 border-amber-300 pl-3 text-sm text-amber-800">
-            {entry().explanation}
+            {entry().mistake} {entry().advice}
           </p>
         )}
       </Show>
@@ -340,7 +337,7 @@ export const Replay: Component<{
       </label>
 
       <p class="text-xs text-stone-500">
-        Arrow keys step through the cards once the replay has focus.
+        Click the replay to step through it with the arrow keys.
       </p>
     </div>
   );

@@ -22,7 +22,7 @@ import {
   trickWinnerIndex,
 } from "../bridge/play";
 import { scoreContract } from "../bridge/scoring";
-import { analyseBoard } from "../bridge/analysis";
+import { analyseBoard, parContractText } from "../bridge/analysis";
 import { playOut, runAuction, seededRandom } from "./bridge-helpers";
 
 const hands = handsFromStrings(
@@ -237,8 +237,8 @@ describe("playing from partner's seat when you are dummy", () => {
     // Only the hand on the table is described as dummy's, whichever seat it is.
     for (const note of play.notes) {
       if (note.seat === Seat.South)
-        expect(note.explanation).toContain("You, from dummy,");
-      else expect(note.explanation).toMatch(/^You played/);
+        expect(note.mistake).toContain("from dummy");
+      else expect(note.mistake).not.toContain("from dummy");
     }
   }, 60000);
 });
@@ -275,11 +275,11 @@ describe("bidding review", () => {
       call: { kind: "bid", level: 4, strain: Strain.Hearts },
     });
 
-    expect(bidding.summary).toContain("every call of yours was standard");
-    expect(bidding.summary).toContain("partner's 4♥ ended the auction");
+    expect(bidding.summary).toContain("all your calls were standard");
+    expect(bidding.summary).toContain("Partner's 4♥ ended the auction");
     expect(bidding.summary).toContain("26 HCP");
     // The wording that implies an error belongs to the other branch.
-    expect(bidding.summary).not.toContain("the better spot");
+    expect(bidding.summary).not.toContain("a better contract");
   }, 30000);
 
   it("still calls out a better spot when one of your calls was not standard", async () => {
@@ -306,8 +306,8 @@ describe("bidding review", () => {
     });
 
     expect(bidding.notes.some((note) => !note.agreed)).toBe(true);
-    expect(bidding.summary).toContain("the better spot");
-    expect(bidding.summary).not.toContain("every call of yours was standard");
+    expect(bidding.summary).toContain("a better contract");
+    expect(bidding.summary).not.toContain("all your calls were standard");
   }, 30000);
 });
 
@@ -347,4 +347,10 @@ describe("scoring", () => {
     );
     expect(result.score).toBe(1440);
   });
+});
+
+it("writes par contracts in words", () => {
+  expect(parContractText("5D*-EW-2")).toBe("5♦X by East-West, down 2");
+  expect(parContractText("3C-W+1")).toBe("3♣ by West with 1 overtrick");
+  expect(parContractText("7N-NS")).toBe("7NT by North-South");
 });
