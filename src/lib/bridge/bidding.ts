@@ -13,8 +13,7 @@
 
 import {
   bid,
-  bidRank,
-  callToString,
+  BIDDING_ORDER,
   isLegalCall,
   lastBidEntry,
   PASS,
@@ -126,6 +125,19 @@ function cheapest(auction: Auction, strain: Strain): Call | undefined {
   return undefined;
 }
 
+/** How many levels above the cheapest legal bid a call in the auction was. */
+function jumpsIn(view: View, entry: AuctionEntry): number {
+  const before = view.entries
+    .slice(0, view.entries.indexOf(entry))
+    .filter((earlier) => earlier.call.kind === "bid")
+    .at(-1);
+  if (!before) return entry.call.level! - 1;
+  const { level, strain } = before.call;
+  const outranks =
+    BIDDING_ORDER.indexOf(entry.call.strain!) > BIDDING_ORDER.indexOf(strain!);
+  return entry.call.level! - (outranks ? level! : level! + 1);
+}
+
 /** The cheapest bid in `strain`, raised by `jumps` extra levels. */
 function jump(
   auction: Auction,
@@ -141,6 +153,18 @@ function jump(
 function at(auction: Auction, level: number, strain: Strain): Call | undefined {
   const call = bid(level, strain);
   return isLegalCall(auction, call) ? call : undefined;
+}
+
+/** The highest bid in `strain` up to `jumps` levels above the cheapest. */
+function jumpWithin(
+  auction: Auction,
+  strain: Strain,
+  jumps: number,
+  maxLevel: number,
+): Call | undefined {
+  const base = cheapest(auction, strain);
+  if (!base || base.level! > maxLevel) return undefined;
+  return bid(Math.min(base.level! + jumps, maxLevel), strain);
 }
 
 /** Best fit our side has shown, as [suit, combined length] when eight or more. */
@@ -174,9 +198,6 @@ interface PartnerPicture {
   range: Range;
   /** Minimum length partner has promised in each suit. */
   lengths: number[];
-  opened: boolean;
-  openingCall?: Call;
-  balanced: boolean;
 }
 
 /**
@@ -184,115 +205,250 @@ interface PartnerPicture {
  * strength and shape inferences the rest of the engine reasons about.
  */
 function readPartner(view: View): PartnerPicture {
-  const picture: PartnerPicture = {
-    range: { ...UNKNOWN_RANGE },
-    lengths: [0, 0, 0, 0],
-    opened: false,
-    balanced: false,
-  };
+  if (view.partner.length === 0)
+    return { range: { ...UNKNOWN_RANGE }, lengths: [0, 0, 0, 0] };
 
-  const calls = view.partner;
-  if (calls.length === 0) return picture;
+  const openerSeat = view.opening?.seat;
+  const picture =
+    openerSeat === partnerOf(view.seat)
+      ? readOpener(view)
+      : openerSeat === view.seat
+        ? readResponder(view)
+        : readDefender(view);
 
-  const partnerOpened =
-    view.opening !== undefined && view.opening.seat === partnerOf(view.seat);
-  picture.opened = partnerOpened;
-
-  const opening = firstBidOf(calls);
-  picture.openingCall = opening;
-
-  if (partnerOpened && opening) {
-    const { level, strain } = opening;
-    if (level === 1 && strain === Strain.NoTrump) {
-      picture.range = { min: 15, max: 17 };
-      picture.balanced = true;
-      SUITS.forEach((suit) => (picture.lengths[suit] = 2));
-    } else if (level === 2 && strain === Strain.NoTrump) {
-      picture.range = { min: 20, max: 21 };
-      picture.balanced = true;
-      SUITS.forEach((suit) => (picture.lengths[suit] = 2));
-    } else if (level === 2 && strain === Strain.Clubs) {
-      picture.range = { min: 22, max: 40 };
-    } else if (level === 1) {
-      picture.range = { min: 12, max: 21 };
-      if (strain !== Strain.NoTrump) {
-        picture.lengths[strain as Suit] = isMajor(strain as Suit) ? 5 : 3;
-      }
-    } else if (level === 2) {
-      picture.range = { min: 5, max: 10 };
-      picture.lengths[strain as Suit] = 6;
-    } else {
-      picture.range = { min: 5, max: 10 };
-      picture.lengths[strain as Suit] = level + 4;
-    }
-  } else if (opening) {
-    // Partner overcalled, doubled or responded rather than opened.
-    const doubled = calls.some((entry) => entry.call.kind === "double");
-    if (doubled) picture.range = { min: 12, max: 21 };
-    else if (opening.strain === Strain.NoTrump)
-      picture.range = { min: 15, max: 18 };
-    else {
-      picture.range = { min: opening.level >= 2 ? 11 : 8, max: 17 };
-      picture.lengths[opening.strain as Suit] = 5;
-    }
-  } else if (calls.some((entry) => entry.call.kind === "double")) {
-    picture.range = { min: 12, max: 21 };
-  } else {
-    // Partner has only passed.
-    picture.range = { min: 0, max: view.opening ? 11 : 11 };
-  }
-
-  // Refine using partner's later calls, which respond to our own bidding.
-  const ourOpening = view.opening;
-  const weOpened = ourOpening !== undefined && ourOpening.seat === view.seat;
-  if (weOpened) {
-    const response = calls.find((entry) => entry.call.kind !== "pass")?.call;
-    if (!response) {
-      picture.range = { min: 0, max: 5 };
-    } else if (response.kind === "bid") {
-      const openedStrain = ourOpening.call.strain!;
-      const raised = response.strain === openedStrain;
-      if (raised && response.level === 2) picture.range = { min: 6, max: 9 };
-      else if (raised && response.level === 3)
-        picture.range = { min: 10, max: 12 };
-      else if (raised && response.level === 4)
-        picture.range = { min: 13, max: 16 };
-      else if (response.strain === Strain.NoTrump && response.level === 1)
-        picture.range = { min: 6, max: 10 };
-      else if (response.strain === Strain.NoTrump && response.level === 2)
-        picture.range = { min: 11, max: 12 };
-      else if (response.strain === Strain.NoTrump && response.level === 3)
-        picture.range = { min: 13, max: 15 };
-      else if (response.level === 1) picture.range = { min: 6, max: 21 };
-      else picture.range = { min: 11, max: 21 };
-
-      if (response.strain !== Strain.NoTrump) {
-        const suit = response.strain as Suit;
-        picture.lengths[suit] = Math.max(
-          picture.lengths[suit],
-          raised ? response.level + 1 : 4,
-        );
-      }
-    }
-  }
-
-  // Any suit partner has bid twice is at least six long. Artificial calls are
-  // skipped: a completed transfer or a Stayman denial says nothing about shape.
+  // Artificial calls are skipped: a completed transfer or a Stayman denial says
+  // nothing about shape.
   const artificial = artificialCalls(view);
-  const bidSuits = calls.filter(
-    (entry) =>
-      entry.call.kind === "bid" &&
-      entry.call.strain !== Strain.NoTrump &&
-      !artificial.has(entry.call),
-  );
+  const natural = (entry: AuctionEntry, suit: Suit) =>
+    entry.call.strain === suit && !artificial.has(entry.call);
+  const openedNotrump =
+    view.opening?.call.strain === Strain.NoTrump &&
+    view.opening.call.level <= 2;
   for (const suit of SUITS) {
-    const times = bidSuits.filter((entry) => entry.call.strain === suit).length;
-    if (times >= 2) picture.lengths[suit] = Math.max(picture.lengths[suit], 6);
-    else if (times === 1)
-      picture.lengths[suit] = Math.max(picture.lengths[suit], 4);
+    const shown = view.partner.filter(
+      (entry) => natural(entry, suit) && entry !== view.opening,
+    );
+    if (shown.length === 0) continue;
+    const first = view.entries.indexOf(shown[0]);
+    const mine = view.mine.filter(
+      (entry) =>
+        natural(entry, suit) ||
+        (openedNotrump &&
+          transferTarget(entry.call, notrumpBase(view.opening.call)) === suit),
+    );
+    const raised = mine.find((entry) => view.entries.indexOf(entry) < first);
+    let promised = shown.length >= 2 && mine.length === 0 ? 6 : 4;
+    // Opener needs four cards to raise a suit I may hold only four of.
+    if (
+      raised &&
+      (openerSeat !== partnerOf(view.seat) || raised.call.level > 1)
+    )
+      promised = openedNotrump && natural(raised, suit) ? 4 : 3;
+    picture.lengths[suit] = Math.max(picture.lengths[suit], promised);
   }
 
   return picture;
+}
+
+/** Partner opened the auction. */
+function readOpener(view: View): PartnerPicture {
+  const lengths = [0, 0, 0, 0];
+  const { level, strain } = view.opening!.call;
+  const rebid = view.partner.filter((entry) => entry.call.kind === "bid")[1];
+
+  if (isStrongClub(view.opening)) {
+    if (!rebid) return { range: { min: 22, max: 40 }, lengths };
+    if (rebid.call.strain !== Strain.NoTrump) {
+      lengths[rebid.call.strain!] = 5;
+      return { range: { min: 22, max: 40 }, lengths };
+    }
+    return {
+      range:
+        rebid.call.level === 2 ? { min: 22, max: 24 } : { min: 22, max: 40 },
+      lengths,
+    };
+  }
+  if (strain === Strain.NoTrump) {
+    return {
+      range: level === 1 ? { min: 15, max: 17 } : { min: 20, max: 21 },
+      lengths: [2, 2, 2, 2],
+    };
+  }
+  if (level! >= 2) {
+    lengths[strain!] = level! + 4;
+    return { range: { min: 5, max: 10 }, lengths };
+  }
+
+  lengths[strain!] = isMajor(strain as Suit) ? 5 : 3;
+  let range: Range = { min: 12, max: 21 };
+  if (rebid) {
+    const jumps = jumpsIn(view, rebid);
+    const raisesMe = view.mine.some(
+      (entry) =>
+        entry.call.strain === rebid.call.strain &&
+        rebid.call.strain !== Strain.NoTrump,
+    );
+    if (rebid.call.strain === strain) {
+      lengths[strain!] = raisesMe ? lengths[strain!] : 6;
+      if (raisesMe) range = { min: 16, max: 18 };
+      else if (jumps === 1) range = { min: 17, max: 21 };
+    } else if (raisesMe && jumps === 1) range = { min: 16, max: 18 };
+    else if (raisesMe && jumps === 2) range = { min: 19, max: 21 };
+  }
+  return { range, lengths };
+}
+
+/** Partner is answering my opening. */
+function readResponder(view: View): PartnerPicture {
+  const lengths = [0, 0, 0, 0];
+  const opening = view.opening!.call;
+  const acted = view.partner.find((entry) => entry.call.kind !== "pass");
+
+  if (!acted) {
+    const contested = view.opponents.some((entry) => entry.call.kind === "bid");
+    const max =
+      opening.strain === Strain.NoTrump
+        ? opening.level === 1
+          ? 7
+          : 3
+        : opening.level! >= 2
+          ? 16
+          : 5;
+    return { range: { min: 0, max: contested ? 16 : max }, lengths };
+  }
+
+  const response = acted.call;
+  if (response.kind !== "bid") {
+    return {
+      range: { min: response.kind === "double" ? 6 : 10, max: 21 },
+      lengths,
+    };
+  }
+
+  const { level, strain } = response;
+  const suit = strain as Suit;
+
+  if (isStrongClub(view.opening)) {
+    if (level === 2 && strain === Strain.Diamonds)
+      return { range: { min: 0, max: 18 }, lengths };
+    if (strain !== Strain.NoTrump) lengths[suit] = 5;
+    return { range: { min: 8, max: 18 }, lengths };
+  }
+
+  if (opening.strain === Strain.NoTrump && opening.level! <= 2)
+    return readNotrumpResponder(view, response);
+
+  if (opening.level! >= 2) {
+    if (strain === opening.strain) lengths[suit] = 3;
+    return { range: { min: 15, max: 21 }, lengths };
+  }
+
+  let range: Range = { min: 11, max: 21 };
+  if (strain === opening.strain) {
+    lengths[suit] = isMajor(suit) ? 3 : 5;
+    if (level === 2) range = { min: 6, max: isMajor(suit) ? 9 : 10 };
+    else if (level === 3) range = { min: 10, max: 12 };
+    else range = { min: 13, max: 16 };
+  } else if (strain === Strain.NoTrump) {
+    if (level === 1) range = { min: 6, max: 10 };
+    else if (level === 2) range = { min: 11, max: 12 };
+    else range = { min: 13, max: 17 };
+  } else {
+    lengths[suit] = level === 1 ? 4 : 5;
+    if (level === 1) range = { min: 6, max: 21 };
+  }
+  return { range, lengths };
+}
+
+/** Partner is answering my 1NT or 2NT, possibly over two rounds. */
+function readNotrumpResponder(view: View, response: Call): PartnerPicture {
+  const lengths = [0, 0, 0, 0];
+  const opening = view.opening!.call;
+  const base = notrumpBase(opening);
+  const { invitational, gameGoing, slam } = notrumpThresholds(opening.level!);
+  const bids = view.partner.filter((entry) => entry.call.kind === "bid");
+  const target = transferTarget(response, base);
+  const conventional = target !== undefined || isStayman(response, base);
+  if (target !== undefined) lengths[target] = 5;
+
+  const strength = conventional ? bids[1]?.call : response;
+  if (!strength) {
+    return {
+      range: { min: target === undefined ? invitational : 0, max: 25 },
+      lengths,
+    };
+  }
+
+  if (strength.level! >= 6) return { range: { min: slam, max: 25 }, lengths };
+  const isGame =
+    strength.level! >= 4 ||
+    (strength.level === 3 && strength.strain === Strain.NoTrump);
+  if (isGame) {
+    // Over 2NT there is no room to invite, so 3NT covers both.
+    const direct = opening.level === 2 && !conventional;
+    return {
+      range: { min: direct ? invitational : gameGoing, max: slam - 1 },
+      lengths,
+    };
+  }
+  return { range: { min: invitational, max: gameGoing - 1 }, lengths };
+}
+
+/** The opponents opened, or nobody has. */
+function readDefender(view: View): PartnerPicture {
+  const lengths = [0, 0, 0, 0];
+  const acted = view.partner.find((entry) => entry.call.kind !== "pass");
+
+  if (!acted) {
+    const couldHaveOpened =
+      !view.opening ||
+      view.entries.indexOf(view.partner[0]) <
+        view.entries.indexOf(view.opening);
+    return { range: { min: 0, max: couldHaveOpened ? 12 : 18 }, lengths };
+  }
+
+  if (acted.call.kind !== "bid") {
+    const strong = view.partner.some((entry) => entry.call.kind === "bid");
+    return { range: { min: strong ? 19 : 12, max: 21 }, lengths };
+  }
+
+  const { level, strain } = acted.call;
+  const suit = strain as Suit;
+  const jumps = jumpsIn(view, acted);
+  const mine = view.mine.filter(
+    (entry) =>
+      entry.call.kind !== "pass" &&
+      view.entries.indexOf(entry) < view.entries.indexOf(acted),
+  );
+
+  if (mine.length === 0) {
+    if (strain === Strain.NoTrump)
+      return { range: { min: 15, max: 18 }, lengths: [2, 2, 2, 2] };
+    if (jumps >= 1) {
+      lengths[suit] = 6;
+      return { range: { min: 5, max: 10 }, lengths };
+    }
+    lengths[suit] = 5;
+    return { range: { min: level! >= 2 ? 11 : 8, max: 18 }, lengths };
+  }
+
+  if (strain === Strain.NoTrump)
+    return { range: { min: 10, max: 17 }, lengths };
+
+  const isRaise = mine.some((entry) => entry.call.strain === strain);
+  if (mine[0].call.kind === "double" && !isRaise) {
+    // Answering a takeout double is compulsory, so a minimum bid promises nothing.
+    if (jumps >= 2) return { range: { min: 12, max: 21 }, lengths };
+    if (jumps === 1) return { range: { min: 9, max: 21 }, lengths };
+    return { range: { min: 0, max: level! >= 3 ? 21 : 8 }, lengths };
+  }
+  if (jumps >= 2) return { range: { min: 13, max: 21 }, lengths };
+  if (jumps === 1) return { range: { min: 10, max: 12 }, lengths };
+  return { range: { min: 6, max: level! >= 4 ? 17 : 9 }, lengths };
+}
+
+function isStrongClub(opening: AuctionEntry | undefined): boolean {
+  return opening?.call.level === 2 && opening.call.strain === Strain.Clubs;
 }
 
 /**
@@ -302,6 +458,16 @@ function readPartner(view: View): PartnerPicture {
 function artificialCalls(view: View): Set<Call> {
   const artificial = new Set<Call>();
   const opening = view.opening;
+  if (opening && isStrongClub(opening)) {
+    artificial.add(opening.call);
+    const waiting = view.entries.find(
+      (entry) =>
+        entry.seat === partnerOf(opening.seat) && entry.call.kind === "bid",
+    );
+    if (waiting?.call.level === 2 && waiting.call.strain === Strain.Diamonds)
+      artificial.add(waiting.call);
+    return artificial;
+  }
   if (
     !opening ||
     opening.call.strain !== Strain.NoTrump ||
@@ -490,9 +656,8 @@ function respondToNotrump(
 ): Suggestion | undefined {
   const auction = view.auction;
   const base = openingLevel === 1 ? 2 : 3;
-  const longMajor = hand.majors.find((suit) => hand.lengths[suit] >= 5);
-  const invitational = openingLevel === 1 ? 8 : 4;
-  const gameGoing = openingLevel === 1 ? 10 : 5;
+  const longMajor = hand.longSuits.find(isMajor);
+  const { invitational, gameGoing, slam } = notrumpThresholds(openingLevel);
 
   if (longMajor !== undefined) {
     // Jacoby transfer: bid the suit below the one you hold.
@@ -521,7 +686,7 @@ function respondToNotrump(
     }
   }
 
-  if (hand.hcp >= SLAM_POINTS - (openingLevel === 1 ? 16 : 20)) {
+  if (hand.hcp >= slam) {
     const call = at(auction, 6, Strain.NoTrump);
     if (call)
       return {
@@ -556,6 +721,10 @@ function respondToNotrump(
   };
 }
 
+function partnerLengths(suit: Suit, length: number): number[] {
+  return SUITS.map((other) => (other === suit ? length : 0));
+}
+
 function respondToSuitOpening(
   hand: HandEvaluation,
   cards: readonly Card[],
@@ -586,6 +755,10 @@ function respondToSuitOpening(
           reason: `2♦ is the standard waiting response — it says nothing and lets partner describe.`,
         };
       }
+      return {
+        call: PASS,
+        reason: `Partner's 2♣ is strong and will bid again, so pass shows ${hand.hcp} HCP with nothing to add.`,
+      };
     }
 
     if (support >= 3 && hand.hcp >= 15) {
@@ -666,7 +839,7 @@ function respondToSuitOpening(
     if (call && suit !== openedSuit) {
       return {
         call,
-        reason: `${hand.hcp} HCP is worth a two level response, showing ${hand.lengths[suit]} ${SUIT_SYMBOLS[suit]}.`,
+        reason: `${hand.hcp} HCP is worth a ${call.level === 2 ? "two" : "three"} level response, showing ${hand.lengths[suit]} ${SUIT_SYMBOLS[suit]}.`,
       };
     }
   }
@@ -677,6 +850,23 @@ function respondToSuitOpening(
       return {
         call,
         reason: `${support} card support for partner's minor with a weak hand — raise to show the fit.`,
+      };
+  }
+
+  if (support >= 5 && isMinor(openedSuit) && !hand.balanced) {
+    // Partner has at least 12, and three cards in the suit.
+    const strong = chooseContract(
+      view,
+      hand,
+      { range: { min: 12, max: 21 }, lengths: partnerLengths(openedSuit, 3) },
+      hand.hcp + 12,
+    );
+    if (strong) return strong;
+    const call = at(auction, 3, openedSuit);
+    if (call)
+      return {
+        call,
+        reason: `${support} card support for partner's minor with ${hand.hcp} HCP — a jump raise invites game.`,
       };
   }
 
@@ -721,6 +911,13 @@ function isStayman(call: Call, base: number): boolean {
   return (
     call.kind === "bid" && call.level === base && call.strain === Strain.Clubs
   );
+}
+
+/** High card points responder needs opposite a 1NT or 2NT opening. */
+function notrumpThresholds(openingLevel: number) {
+  return openingLevel === 1
+    ? { invitational: 8, gameGoing: 10, slam: 17 }
+    : { invitational: 4, gameGoing: 5, slam: 13 };
 }
 
 /** The response level opposite a 1NT or 2NT opening. */
@@ -781,7 +978,6 @@ function notrumpResponderRebid(
   hand: HandEvaluation,
   view: View,
   opening: Call,
-  partner: PartnerPicture,
 ): Suggestion | undefined {
   const auction = view.auction;
   const base = notrumpBase(opening);
@@ -789,12 +985,21 @@ function notrumpResponderRebid(
   const partnerLast = lastBidOf(view.partner);
   if (!myBid || !partnerLast) return undefined;
 
-  const invitational = opening.level === 1 ? 8 : 4;
-  const gameGoing = opening.level === 1 ? 10 : 5;
+  const { invitational, gameGoing, slam } = notrumpThresholds(opening.level);
+  const slamCall = (fit: Suit | undefined): Suggestion | undefined => {
+    const call = at(auction, 6, fit ?? Strain.NoTrump);
+    if (hand.hcp < slam || !call) return undefined;
+    return {
+      call,
+      reason: `${hand.hcp} HCP opposite partner's notrump is enough for a small slam.`,
+    };
+  };
 
   const target = transferTarget(myBid, base);
   if (target !== undefined && partnerLast.strain === target) {
     const length = hand.lengths[target];
+    const slamBid = slamCall(length >= 6 ? target : undefined);
+    if (slamBid) return slamBid;
     if (hand.hcp >= gameGoing && length >= 6) {
       const call = at(auction, 4, target);
       if (call) {
@@ -833,7 +1038,10 @@ function notrumpResponderRebid(
       partnerLast.strain !== Strain.Diamonds
         ? (partnerLast.strain as Suit)
         : undefined;
-    if (shown !== undefined && hand.lengths[shown] >= 4) {
+    const hasFit = shown !== undefined && hand.lengths[shown] >= 4;
+    const slamBid = slamCall(hasFit ? shown : undefined);
+    if (slamBid) return slamBid;
+    if (hasFit) {
       if (hand.hcp >= gameGoing) {
         const call = at(auction, 4, shown);
         if (call) {
@@ -850,6 +1058,10 @@ function notrumpResponderRebid(
           reason: `An eight card ${SUIT_SYMBOLS[shown]} fit with ${hand.hcp} HCP — invite game.`,
         };
       }
+      return {
+        call: PASS,
+        reason: `We have the ${SUIT_SYMBOLS[shown]} fit, but ${hand.hcp} HCP is not enough for game.`,
+      };
     }
     if (hand.hcp >= gameGoing) {
       const call = at(auction, 3, Strain.NoTrump);
@@ -870,13 +1082,16 @@ function notrumpResponderRebid(
     return { call: PASS, reason: `No major fit and not enough for game.` };
   }
 
-  void partner;
   return undefined;
 }
 
 // --------------------------------------------------------------------------
 // Later rounds
 // --------------------------------------------------------------------------
+
+function isGame(call: Call): boolean {
+  return call.level! >= (isMinor(call.strain as Suit) ? 5 : 4);
+}
 
 /** Picks the best final contract given a combined point estimate and a fit. */
 function chooseContract(
@@ -889,7 +1104,7 @@ function chooseContract(
   const fit = bestFit(hand, partner.lengths);
 
   if (combinedMin >= GRAND_SLAM_POINTS) {
-    const call = fit ? at(auction, 7, fit) : at(auction, 7, Strain.NoTrump);
+    const call = at(auction, 7, fit ?? Strain.NoTrump);
     if (call)
       return {
         call,
@@ -898,7 +1113,7 @@ function chooseContract(
   }
 
   if (combinedMin >= SLAM_POINTS) {
-    const call = fit ? at(auction, 6, fit) : at(auction, 6, Strain.NoTrump);
+    const call = at(auction, 6, fit ?? Strain.NoTrump);
     if (call)
       return {
         call,
@@ -942,6 +1157,118 @@ function chooseContract(
   return undefined;
 }
 
+/** A 2♣ opening is forcing to game unless opener rebids notrump. */
+function isGameForced(view: View): boolean {
+  if (!isStrongClub(view.opening)) return false;
+  const rebid = view.entries.filter(
+    (entry) => entry.seat === view.opening!.seat && entry.call.kind === "bid",
+  )[1];
+  return rebid !== undefined && rebid.call.strain !== Strain.NoTrump;
+}
+
+/** Points the partnership is sure of, or game values when it is forced there. */
+function minimumPoints(
+  hand: HandEvaluation,
+  view: View,
+  partner: PartnerPicture,
+): number {
+  const combined = hand.hcp + partner.range.min;
+  return isGameForced(view) ? Math.max(combined, GAME_POINTS) : combined;
+}
+
+/** Opener's first natural bid after a 2♣ opening. */
+function strongClubRebid(
+  hand: HandEvaluation,
+  view: View,
+): Suggestion | undefined {
+  const { auction } = view;
+  const suit = hand.longSuits[0];
+  if (suit !== undefined && !hand.balanced) {
+    const call = cheapest(auction, suit);
+    if (call && call.level <= 4)
+      return {
+        call,
+        reason: `Now I show the real suit behind 2♣: ${hand.lengths[suit]} ${SUIT_SYMBOLS[suit]}. We are going to game.`,
+      };
+  }
+  const call =
+    (hand.hcp >= 25 ? at(auction, 3, Strain.NoTrump) : undefined) ??
+    cheapest(auction, Strain.NoTrump);
+  if (!call || call.level > 3) return undefined;
+  return {
+    call,
+    reason: `No long suit to show after 2♣, so ${call.level}NT describes ${hand.hcp} HCP.`,
+  };
+}
+
+/** Partner doubled their overcall, which asks me to bid one of the other suits. */
+function answerNegativeDouble(
+  hand: HandEvaluation,
+  view: View,
+  openedSuit: Suit | undefined,
+): Suggestion | undefined {
+  const highest = view.highest!.call;
+  if (highest.level >= 4 || highest.strain === Strain.NoTrump) return undefined;
+
+  const { auction } = view;
+  const unbid = SUITS.filter(
+    (suit) =>
+      suit !== openedSuit &&
+      !view.opponentSuits.includes(suit) &&
+      hand.lengths[suit] >= 4,
+  ).sort((a, b) => Number(isMajor(b)) - Number(isMajor(a)));
+  if (unbid.length > 0) {
+    const call = jumpWithin(auction, unbid[0], hand.hcp >= 16 ? 1 : 0, 4);
+    if (call)
+      return {
+        call,
+        reason: `Partner's double asks for the unbid suits, and I have ${hand.lengths[unbid[0]]} ${SUIT_SYMBOLS[unbid[0]]}.`,
+      };
+  }
+  const strain =
+    openedSuit !== undefined && hand.lengths[openedSuit] >= 5
+      ? openedSuit
+      : Strain.NoTrump;
+  const call = cheapest(auction, strain);
+  if (!call || call.level > 3) return undefined;
+  return {
+    call,
+    reason: `Partner's double asks me to bid, and I have no four card unbid suit — ${call.level}${STRAIN_SYMBOLS[strain]} is the cheapest description.`,
+  };
+}
+
+/** Partner's new suit is forcing, so pass is not an option however weak I am. */
+function answerForcingSuit(
+  hand: HandEvaluation,
+  view: View,
+  partner: PartnerPicture,
+  suit: Suit,
+  openedSuit: Suit | undefined,
+): Suggestion | undefined {
+  const { auction } = view;
+  if (hand.lengths[suit] + partner.lengths[suit] >= 8) {
+    const call = cheapest(auction, suit);
+    if (call && call.level <= (isMajor(suit) ? 4 : 5))
+      return {
+        call,
+        reason: `Partner's ${SUIT_SYMBOLS[suit]} is forcing, and ${hand.lengths[suit]} cards make an eight card fit.`,
+      };
+  }
+  const notrump = cheapest(auction, Strain.NoTrump);
+  if (notrump && notrump.level <= 3)
+    return {
+      call: notrump,
+      reason: `Partner's ${SUIT_SYMBOLS[suit]} is forcing, so I cannot pass — ${notrump.level}NT shows a minimum with nothing better to say.`,
+    };
+  if (openedSuit === undefined) return undefined;
+  const call = cheapest(auction, openedSuit);
+  if (!call || call.level > 4) return undefined;
+  return {
+    call,
+    reason: `Partner's ${SUIT_SYMBOLS[suit]} is forcing, so I go back to my ${SUIT_SYMBOLS[openedSuit]}.`,
+  };
+}
+
 function openerRebid(
   hand: HandEvaluation,
   view: View,
@@ -953,35 +1280,78 @@ function openerRebid(
     opening.strain !== Strain.NoTrump ? (opening.strain as Suit) : undefined;
   const partnerBid = lastBidOf(view.partner);
 
+  const bidsSoFar = view.mine.filter((entry) => entry.call.kind === "bid");
+  if (isStrongClub(view.opening) && bidsSoFar.length === 1) {
+    const isPositive =
+      partnerBid !== undefined && !artificialCalls(view).has(partnerBid);
+    const contract = isPositive
+      ? chooseContract(view, hand, partner, hand.hcp + partner.range.min)
+      : undefined;
+    const strong = contract ?? strongClubRebid(hand, view);
+    if (strong) return strong;
+  }
+
   if (!partnerBid) {
+    if (view.partner.at(-1)?.call.kind === "double") {
+      const answer = answerNegativeDouble(hand, view, openedSuit);
+      if (answer) return answer;
+      return {
+        call: PASS,
+        reason: `Partner doubled and I have nothing to add, so we defend.`,
+      };
+    }
     return {
       call: PASS,
       reason: `Partner could not act, so there is no reason to bid again.`,
     };
   }
 
-  if (opening.strain === Strain.NoTrump && opening.level <= 2) {
+  const isNotrumpOpening =
+    opening.strain === Strain.NoTrump && opening.level <= 2;
+  if (isNotrumpOpening) {
     const forced = notrumpOpenerRebid(hand, view, opening);
     if (forced) return forced;
   }
 
-  const combinedMin = hand.hcp + partner.range.min;
-  const combinedMax = hand.hcp + partner.range.max;
+  const combinedMin = minimumPoints(hand, view, partner);
 
   // With a fit and enough combined strength, just bid the contract.
   const contract = chooseContract(view, hand, partner, combinedMin);
   if (contract) return contract;
 
-  // Raise partner's suit when there is a fit.
+  if (isNotrumpOpening) {
+    return {
+      call: PASS,
+      reason: `${hand.hcp} HCP opposite at least ${partner.range.min} is not enough for game — pass.`,
+    };
+  }
+
   const partnerSuit =
-    partnerBid.strain !== Strain.NoTrump
+    partnerBid.strain !== Strain.NoTrump &&
+    !artificialCalls(view).has(partnerBid)
       ? (partnerBid.strain as Suit)
       : undefined;
-  if (partnerSuit !== undefined && hand.lengths[partnerSuit] >= 4) {
+  const isNewSuit =
+    partnerSuit !== undefined &&
+    !bidsSoFar.some((entry) => entry.call.strain === partnerSuit);
+
+  // Partner raised me: only move with extra values.
+  if (partnerSuit === openedSuit && partnerSuit !== undefined) {
+    const call = at(auction, 3, partnerSuit);
+    if (call && hand.hcp >= 16) {
+      return {
+        call,
+        reason: `Partner raised, and ${hand.hcp} HCP is more than a minimum — invite game.`,
+      };
+    }
+  }
+
+  // Raise partner's suit when there is a fit.
+  if (isNewSuit && hand.lengths[partnerSuit] >= 4) {
     const supportPoints = hand.hcp + shortnessPoints(hand.lengths, partnerSuit);
     const levels = supportPoints >= 19 ? 2 : supportPoints >= 16 ? 1 : 0;
-    const call = jump(auction, partnerSuit, levels);
-    if (call && call.level <= 4) {
+    const call = jumpWithin(auction, partnerSuit, levels, 4);
+    if (call) {
       return {
         call,
         reason: `${hand.lengths[partnerSuit]} card support for ${SUIT_SYMBOLS[partnerSuit]} with ${supportPoints} points — ${levels > 0 ? "jump to show the extras" : "a simple raise shows a minimum"}.`,
@@ -990,12 +1360,19 @@ function openerRebid(
   }
 
   // Rebid a six card suit.
-  if (openedSuit !== undefined && hand.lengths[openedSuit] >= 6) {
-    const call = cheapest(auction, openedSuit);
-    if (call && call.level <= 3) {
+  if (
+    openedSuit !== undefined &&
+    partnerSuit !== openedSuit &&
+    hand.lengths[openedSuit] >= 6
+  ) {
+    const extras = hand.hcp >= 17;
+    const call = jumpWithin(auction, openedSuit, extras ? 1 : 0, 3);
+    if (call) {
       return {
         call,
-        reason: `Repeating ${SUIT_SYMBOLS[openedSuit]} shows the sixth card and a minimum opening.`,
+        reason: extras
+          ? `Six ${SUIT_SYMBOLS[openedSuit]} and ${hand.hcp} HCP, so I bid the suit again above a minimum.`
+          : `Repeating ${SUIT_SYMBOLS[openedSuit]} shows the sixth card and a minimum opening.`,
       };
     }
   }
@@ -1003,6 +1380,7 @@ function openerRebid(
   // Show a second suit, but only reverse with real extras.
   const second = SUITS.filter(
     (suit) =>
+      partnerSuit !== openedSuit &&
       suit !== openedSuit &&
       hand.lengths[suit] >= 4 &&
       cheapest(auction, suit) !== undefined,
@@ -1023,7 +1401,7 @@ function openerRebid(
   }
 
   // Balanced rebids in notrump.
-  if (hand.balanced) {
+  if (hand.balanced && partnerSuit !== openedSuit) {
     if (hand.hcp >= 18) {
       const call = at(auction, 2, Strain.NoTrump);
       if (call)
@@ -1044,9 +1422,21 @@ function openerRebid(
   const compete = competitiveRebid(hand, view, partner);
   if (compete) return compete;
 
+  const mustAnswer = isNewSuit && view.highest!.seat === partnerOf(view.seat);
+  if (mustAnswer) {
+    const answer = answerForcingSuit(
+      hand,
+      view,
+      partner,
+      partnerSuit,
+      openedSuit,
+    );
+    if (answer) return answer;
+  }
+
   return {
     call: PASS,
-    reason: `${hand.hcp} HCP opposite partner's ${partner.range.min}-${partner.range.max} is at most ${combinedMax} — short of game, so pass.`,
+    reason: `${hand.hcp} HCP opposite at least ${partner.range.min} makes ${combinedMin} — not enough for game, so pass.`,
   };
 }
 
@@ -1055,18 +1445,13 @@ function responderRebid(
   view: View,
   partner: PartnerPicture,
 ): Suggestion {
-  const opening = partner.openingCall;
-  if (
-    partner.opened &&
-    opening &&
-    opening.strain === Strain.NoTrump &&
-    opening.level <= 2
-  ) {
-    const planned = notrumpResponderRebid(hand, view, opening, partner);
+  const opening = view.opening!.call;
+  if (opening.strain === Strain.NoTrump && opening.level <= 2) {
+    const planned = notrumpResponderRebid(hand, view, opening);
     if (planned) return planned;
   }
 
-  const combinedMin = hand.hcp + partner.range.min;
+  const combinedMin = minimumPoints(hand, view, partner);
   const contract = chooseContract(view, hand, partner, combinedMin);
   if (contract) return contract;
 
@@ -1106,7 +1491,7 @@ function responderRebid(
 
   return {
     call: PASS,
-    reason: `The partnership is worth about ${combinedMin}-${hand.hcp + partner.range.max} points, which is short of game — pass.`,
+    reason: `The partnership is only sure of ${combinedMin} points, which is short of game — pass.`,
   };
 }
 
@@ -1117,6 +1502,7 @@ function responderRebid(
 function takeoutDoubleShape(hand: HandEvaluation, theirSuits: Suit[]): boolean {
   const unbid = SUITS.filter((suit) => !theirSuits.includes(suit));
   return (
+    theirSuits.length > 0 &&
     theirSuits.every((suit) => hand.lengths[suit] <= 2) &&
     unbid.filter((suit) => hand.lengths[suit] >= 3).length >=
       Math.min(3, unbid.length)
@@ -1139,11 +1525,11 @@ function overcall(
     theirSuit !== undefined &&
     hasStopper(cards, theirSuit)
   ) {
-    const call = at(auction, 1, Strain.NoTrump);
-    if (call) {
+    const call = cheapest(auction, Strain.NoTrump);
+    if (call && call.level <= 2) {
       return {
         call,
-        reason: `Balanced ${hand.hcp} HCP with ${SUIT_SYMBOLS[theirSuit]} stopped — 1NT overcall shows 15-18.`,
+        reason: `Balanced ${hand.hcp} HCP with ${SUIT_SYMBOLS[theirSuit]} stopped — a ${call.level}NT overcall shows 15-18.`,
       };
     }
   }
@@ -1156,6 +1542,17 @@ function overcall(
     return {
       call: DOUBLE,
       reason: `${hand.hcp} HCP, short in ${SUIT_SYMBOLS[theirSuit]} and support for the other suits — a takeout double asks partner to pick a suit.`,
+    };
+  }
+
+  if (
+    hand.hcp >= 19 &&
+    theirSuit !== undefined &&
+    isLegalCall(auction, DOUBLE)
+  ) {
+    return {
+      call: DOUBLE,
+      reason: `${hand.hcp} HCP is too strong for an overcall — double first, then bid again to show the extra strength.`,
     };
   }
 
@@ -1189,6 +1586,24 @@ function overcall(
   };
 }
 
+/** My second bid after doubling with a hand too strong to overcall. */
+function strongDoubleRebid(
+  hand: HandEvaluation,
+  view: View,
+): Suggestion | undefined {
+  const actions = view.mine.filter((entry) => entry.call.kind !== "pass");
+  if (hand.hcp < 19 || actions.length !== 1) return undefined;
+  if (actions[0].call.kind !== "double") return undefined;
+  const strain = hand.balanced ? Strain.NoTrump : hand.longSuits[0];
+  if (strain === undefined) return undefined;
+  const call = cheapest(view.auction, strain);
+  if (!call || call.level > 3) return undefined;
+  return {
+    call,
+    reason: `Bidding again after a double shows ${hand.hcp} HCP, too much for a simple overcall.`,
+  };
+}
+
 function advance(
   hand: HandEvaluation,
   view: View,
@@ -1200,7 +1615,10 @@ function advance(
   );
   const partnerBid = lastBidOf(view.partner);
 
-  if (partnerDoubled && !partnerBid) {
+  const isForced = !view.entries
+    .slice(view.entries.findLastIndex((entry) => entry.call.kind === "double"))
+    .some((entry) => entry.call.kind === "bid");
+  if (partnerDoubled && !partnerBid && (isForced || hand.hcp >= 6)) {
     // A takeout double is forcing: pick the longest unbid suit.
     const unbid = SUITS.filter(
       (suit) => !view.opponentSuits.includes(suit),
@@ -1211,22 +1629,22 @@ function advance(
     );
     const suit = unbid[0];
     const levels = hand.hcp >= 12 ? 2 : hand.hcp >= 9 ? 1 : 0;
-    const call = jump(auction, suit, levels) ?? cheapest(auction, suit);
-    if (call && call.level <= 4) {
+    const call = jumpWithin(auction, suit, levels, 4);
+    if (call) {
       return {
         call,
-        reason: `Partner's double is takeout and I must bid: ${hand.lengths[suit]} ${SUIT_SYMBOLS[suit]} with ${hand.hcp} HCP.`,
+        reason: `Partner's double is takeout${isForced ? " and I must bid" : ""}: ${hand.lengths[suit]} ${SUIT_SYMBOLS[suit]} with ${hand.hcp} HCP.`,
       };
     }
   }
 
   if (partnerBid && partnerBid.strain !== Strain.NoTrump) {
     const suit = partnerBid.strain as Suit;
-    if (hand.lengths[suit] >= 3) {
-      const supportPoints = hand.hcp + shortnessPoints(hand.lengths, suit);
+    const supportPoints = hand.hcp + shortnessPoints(hand.lengths, suit);
+    if (hand.lengths[suit] >= 3 && supportPoints >= 6) {
       const levels = supportPoints >= 13 ? 2 : supportPoints >= 10 ? 1 : 0;
-      const call = jump(auction, suit, levels);
-      if (call && call.level <= 4) {
+      const call = jumpWithin(auction, suit, levels, 4);
+      if (call) {
         return {
           call,
           reason: `${hand.lengths[suit]} card support for partner's ${SUIT_SYMBOLS[suit]} with ${supportPoints} points.`,
@@ -1268,7 +1686,7 @@ function suggest(
 
   // Never bid past game without the values for slam.
   const highest = view.highest;
-  if (highest && isSameSide(highest.seat, seat) && highest.call.level! >= 4) {
+  if (highest && isSameSide(highest.seat, seat) && isGame(highest.call)) {
     const combinedMin = hand.hcp + partner.range.min;
     if (combinedMin < SLAM_POINTS) {
       return {
@@ -1305,6 +1723,9 @@ function suggest(
 
   const compete = competitiveRebid(hand, view, partner);
   if (compete) return compete;
+
+  const showStrength = strongDoubleRebid(hand, view);
+  if (showStrength) return showStrength;
 
   return {
     call: PASS,
