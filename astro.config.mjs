@@ -28,29 +28,21 @@ export default defineConfig({
   fonts: [
     {
       provider: fontProviders.local(),
-      name: "Inter",
-      cssVariable: "--font-inter",
+      name: "ABC Areal",
+      cssVariable: "--font-areal",
       options: {
         variants: [
           {
-            weight: "100 900",
+            weight: "400 700",
             style: "normal",
-            src: ["./src/assets/fonts/Inter-Variable-Latin.woff2"],
+            src: ["./src/assets/fonts/ABCAreal-Variable.woff2"],
             display: "swap",
           },
-        ],
-      },
-    },
-    {
-      provider: fontProviders.local(),
-      name: "Newsreader",
-      cssVariable: "--font-newsreader",
-      options: {
-        variants: [
+          // The same file, which slants through its `slnt` axis.
           {
-            weight: "100 900",
-            style: "normal",
-            src: ["./src/assets/fonts/Newsreader-Variable-Latin.woff2"],
+            weight: "400 700",
+            style: "oblique",
+            src: ["./src/assets/fonts/ABCAreal-Variable.woff2"],
             display: "swap",
           },
         ],

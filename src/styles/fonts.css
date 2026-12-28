@@ -1,7 +1,7 @@
 @theme {
-  --font-inter: "Inter", sans-serif;
-  --font-newsreader: "Newsreader", serif;
-  --font-serif: var(--font-newsreader);
-  --font-sans: var(--font-inter);
-  --font-arial: "Arial", sans-serif;
+  --font-areal: "ABC Areal", sans-serif;
+  --font-serif: var(--font-areal);
+  --font-sans: var(--font-areal);
+  --font-mono: var(--font-areal);
+  --font-arial: var(--font-areal);
 }
