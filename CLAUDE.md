@@ -20,6 +20,8 @@ Both `pnpm dev` and `pnpm build` run `jiti scripts/index.ts` first, which:
 3. Downloads assets locally
 4. Generates MDX files with YAML frontmatter in `src/content/`
 
+Before that, it downloads ABC Areal and ABC Areal Mono from the private repo `kungpaogao/fonts`, unless the files are already in `src/assets/fonts/`. The license does not allow them in this public repo, so never commit them. Without the files and `FONTS_TOKEN`, the build stops.
+
 ---
 
 ## Content Management
@@ -322,6 +324,9 @@ Navigation auto-updates on next build.
 Create `.env` file in project root. Without `NOTION_TOKEN`, Notion fetches are skipped and that content is empty:
 
 ```env
+# Read-only GitHub token for kungpaogao/fonts
+FONTS_TOKEN=github_pat_xxxxxxxx
+
 # Notion API
 NOTION_TOKEN=secret_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 

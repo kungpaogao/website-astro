@@ -21,41 +21,40 @@ const site =
     ? `https://${process.env.VERCEL_URL}/`
     : "https://www.andrewgao.org/";
 
+/** Both styles use the same file, which slants through its `slnt` axis. */
+function arealFamily(name, cssVariable, file) {
+  const variant = {
+    weight: "400 700",
+    src: [`./src/assets/fonts/${file}`],
+    display: "swap",
+    // Leaves out ♥. Areal has no other card suit, and the four must match.
+    unicodeRange: ["U+0-2664", "U+2666-10FFFF"],
+  };
+
+  return {
+    provider: fontProviders.local(),
+    name,
+    cssVariable,
+    options: {
+      variants: [
+        { ...variant, style: "normal" },
+        { ...variant, style: "oblique" },
+      ],
+    },
+  };
+}
+
 // https://astro.build/config
 export default defineConfig({
   site,
 
   fonts: [
-    {
-      provider: fontProviders.local(),
-      name: "Inter",
-      cssVariable: "--font-inter",
-      options: {
-        variants: [
-          {
-            weight: "100 900",
-            style: "normal",
-            src: ["./src/assets/fonts/Inter-Variable-Latin.woff2"],
-            display: "swap",
-          },
-        ],
-      },
-    },
-    {
-      provider: fontProviders.local(),
-      name: "Newsreader",
-      cssVariable: "--font-newsreader",
-      options: {
-        variants: [
-          {
-            weight: "100 900",
-            style: "normal",
-            src: ["./src/assets/fonts/Newsreader-Variable-Latin.woff2"],
-            display: "swap",
-          },
-        ],
-      },
-    },
+    arealFamily("ABC Areal", "--font-areal", "ABCAreal-Variable.woff2"),
+    arealFamily(
+      "ABC Areal Mono",
+      "--font-areal-mono",
+      "ABCArealMono-Variable.woff2",
+    ),
   ],
 
   integrations: [

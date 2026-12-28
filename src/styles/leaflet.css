@@ -14,3 +14,9 @@
 .tailwind-leaflet .leaflet-popup-content p {
   margin: 0;
 }
+
+/* Leaflet sets its own fonts, so point them back at the site's. */
+.tailwind-leaflet .leaflet-container,
+.tailwind-leaflet .leaflet-container a {
+  font-family: var(--font-sans);
+}
