@@ -1,7 +1,8 @@
 @theme {
   --font-areal: "ABC Areal", sans-serif;
+  --font-areal-mono: "ABC Areal Mono", monospace;
   --font-serif: var(--font-areal);
   --font-sans: var(--font-areal);
-  --font-mono: var(--font-areal);
+  --font-mono: var(--font-areal-mono);
   --font-arial: var(--font-areal);
 }

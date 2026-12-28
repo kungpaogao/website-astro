@@ -20,7 +20,7 @@ Both `pnpm dev` and `pnpm build` run `jiti scripts/index.ts` first, which:
 3. Downloads assets locally
 4. Generates MDX files with YAML frontmatter in `src/content/`
 
-Before that, it downloads ABC Areal from the private repo `kungpaogao/fonts`, unless the file is already in `src/assets/fonts/`. The license does not allow the file in this public repo, so never commit it. Without the file and `FONTS_TOKEN`, the build stops.
+Before that, it downloads ABC Areal and ABC Areal Mono from the private repo `kungpaogao/fonts`, unless the files are already in `src/assets/fonts/`. The license does not allow them in this public repo, so never commit them. Without the files and `FONTS_TOKEN`, the build stops.
 
 ---
 

@@ -32,5 +32,5 @@ pnpm-debug.log*
 chrome/
 .vercel
 
-# licensed font, downloaded before the build
+# licensed fonts, downloaded before the build
 src/assets/fonts/ABCAreal*
