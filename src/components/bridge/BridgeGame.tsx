@@ -138,14 +138,6 @@ const BridgeGame: Component = () => {
   const [history, setHistory] = createSignal<HistoryEntry[]>([]);
 
   let generation = 0;
-  /**
-   * The generation whose bidding and play loops are running. These guard against
-   * a second loop starting while the first is waiting on a robot or on the trick
-   * display, which would otherwise let two cards be played for the same turn.
-   * They are separate because the auction loop hands over to the play loop.
-   */
-  let auctionLoopFor = 0;
-  let playLoopFor = 0;
 
   onMount(() => {
     const created = new BridgeEngine();
@@ -226,14 +218,11 @@ const BridgeGame: Component = () => {
       setBoard(created);
       setAuction(createAuction(created.dealer));
       setState(undefined);
-      setAnalysis(undefined);
       setDisplayTrick(undefined);
       setBusy(false);
       setSelectedCard(undefined);
       setSelectedCall(undefined);
       setShareUrl(undefined);
-      setCode(undefined);
-      setRecord(undefined);
       setOrigin("dealt");
       setPhase("bidding");
     });
@@ -245,20 +234,9 @@ const BridgeGame: Component = () => {
   }
 
   async function runAuction(mine: number) {
-    if (auctionLoopFor === mine) return;
-    auctionLoopFor = mine;
-    try {
-      await auctionLoop(mine);
-    } finally {
-      if (auctionLoopFor === mine) auctionLoopFor = 0;
-    }
-  }
-
-  async function auctionLoop(mine: number) {
     while (generation === mine) {
       const current = auction();
-      const hands = board()?.hands;
-      if (!current || !hands) return;
+      const hands = board()!.hands;
 
       if (isAuctionComplete(current)) {
         await beginPlay(mine, current);
@@ -319,20 +297,9 @@ const BridgeGame: Component = () => {
   }
 
   async function runPlay(mine: number) {
-    if (playLoopFor === mine) return;
-    playLoopFor = mine;
-    try {
-      await playLoop(mine);
-    } finally {
-      if (playLoopFor === mine) playLoopFor = 0;
-    }
-  }
-
-  async function playLoop(mine: number) {
     while (generation === mine) {
       const current = state();
       const currentAuction = auction();
-      if (!current || !currentAuction) return;
 
       if (isPlayComplete(current)) {
         await reviewBoard(mine, current);
@@ -378,8 +345,7 @@ const BridgeGame: Component = () => {
 
   /** Plays a card and, when it completes a trick, holds it on screen briefly. */
   async function applyCard(mine: number, card: Card) {
-    const before = state();
-    if (!before) return;
+    const before = state()!;
 
     const completing = before.current.cards.length === 3;
     const trick = {
@@ -439,9 +405,8 @@ const BridgeGame: Component = () => {
   }
 
   async function reviewBoard(mine: number, finished: PlayState | undefined) {
-    const currentBoard = board();
-    const currentAuction = auction();
-    if (!currentBoard || !currentAuction) return;
+    const currentBoard = board()!;
+    const currentAuction = auction()!;
 
     setPhase("analysing");
     setBusy(false);
@@ -546,7 +511,6 @@ const BridgeGame: Component = () => {
       setRecord(opened);
       setCode(packed);
       setShareUrl(undefined);
-      setAnalysis(undefined);
       setSelectedCard(undefined);
       setSelectedCall(undefined);
       setDisplayTrick(undefined);
@@ -779,7 +743,7 @@ const BridgeGame: Component = () => {
           analysis={analysis()!}
           hands={board()!.hands}
           seat={HUMAN}
-          record={record()}
+          record={record()!}
           shareUrl={shareUrl()}
           origin={origin()}
           history={history()}

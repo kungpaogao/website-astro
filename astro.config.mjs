@@ -62,9 +62,7 @@ export default defineConfig({
     react({
       include: ["**/satori.tsx"],
     }),
-    sitemap({
-      filter: (page) => !page.includes(".json"),
-    }),
+    sitemap(),
     mdx(),
     ogImages(),
   ],

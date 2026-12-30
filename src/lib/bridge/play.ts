@@ -102,8 +102,7 @@ function trickValue(
   ledSuit: Suit,
   trump: Suit | undefined,
 ): number {
-  if (trump !== undefined && cardSuit(card) === trump)
-    return 100 + cardRank(card);
+  if (cardSuit(card) === trump) return 100 + cardRank(card);
   if (cardSuit(card) === ledSuit) return cardRank(card);
   return -1;
 }
@@ -217,7 +216,6 @@ export function knownVoids(state: PlayState): Suit[][] {
     if (trick.cards.length === 0) continue;
     const ledSuit = cardSuit(trick.cards[0]);
     trick.cards.forEach((card, index) => {
-      if (index === 0) return;
       if (cardSuit(card) === ledSuit) return;
       const seat = nextSeat(trick.leader, index);
       if (!voids[seat].includes(ledSuit)) voids[seat].push(ledSuit);
