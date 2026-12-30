@@ -1,11 +1,5 @@
 import { createRandom } from "./random";
-import {
-  MAX_DENSITY,
-  MAX_SCALE,
-  plantTrees,
-  type Bounds,
-  type PlantedTree,
-} from "./grove";
+import { MAX_SCALE, plantTrees, type Bounds, type PlantedTree } from "./grove";
 import {
   GROUND_FRAGMENT,
   GROUND_VERTEX,
@@ -151,10 +145,8 @@ export class DappleRenderer {
 
   setQuality(quality: Quality) {
     const { gl } = this;
-    if (this.quality?.samples !== quality.samples) {
-      if (this.light) gl.deleteProgram(this.light.handle);
-      this.light = this.link(LIGHT_VERTEX, lightFragment(quality.samples));
-    }
+    if (this.light) gl.deleteProgram(this.light.handle);
+    this.light = this.link(LIGHT_VERTEX, lightFragment(quality.samples));
     if (this.quality?.slices !== quality.slices) {
       if (this.slices) {
         this.slices.textures.forEach((texture) => gl.deleteTexture(texture));
@@ -298,8 +290,7 @@ export class DappleRenderer {
       minZ: -clearZ,
       maxZ: clearZ,
     };
-    const density = Math.min(scene.density, MAX_DENSITY);
-    return plantTrees(density, area, clearing, this.trees.length);
+    return plantTrees(scene.density, area, clearing, this.trees.length);
   }
 
   private drawTree(

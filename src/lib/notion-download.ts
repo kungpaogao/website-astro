@@ -7,7 +7,6 @@ import { getBlock, queryNotionDatabase } from "./notion-cms";
 import { parseBlocks } from "./notion-parse";
 import { EOL } from "./constants";
 import { getPageProperties } from "./notion-cms-page";
-import { isNotionConfigured, warnNotionNotConfigured } from "./notion-client";
 
 export function pagePropertiesToFrontmatter(
   pageProperties: any,
@@ -29,20 +28,10 @@ export function pagePropertiesToFrontmatter(
  * so, writes the file to disk as MDX file
  */
 export async function downloadPostsAsMdx(collection: "projects" | "blog") {
-  if (!isNotionConfigured()) {
-    warnNotionNotConfigured("downloadPostsAsMdx");
-    return [];
-  }
-
-  let databaseId: string;
-
-  if (collection === "projects") {
-    databaseId = import.meta.env.NOTION_PROJECTS_DB_ID;
-  } else if (collection === "blog") {
-    databaseId = import.meta.env.NOTION_BLOG_DB_ID;
-  } else {
-    throw Error("invalid collection");
-  }
+  const databaseId =
+    collection === "projects"
+      ? import.meta.env.NOTION_PROJECTS_DB_ID
+      : import.meta.env.NOTION_BLOG_DB_ID;
 
   const posts = await queryNotionDatabase(databaseId, {
     filter: {

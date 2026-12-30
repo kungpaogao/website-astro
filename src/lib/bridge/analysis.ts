@@ -276,11 +276,9 @@ function biddingSummary(
   // better contract" would imply a mistake that the notes below then deny.
   // Name what actually closed the auction instead — usually partner — and let
   // the combined point count explain the rest.
-  if (notes.length > 0 && notes.every((note) => note.agreed)) {
-    const closedBy = closing
-      ? ` ${closing.seat === seat ? "Your" : "Partner's"} ${callToString(closing.call)} ended the auction with ${combinedHcp} HCP between you.`
-      : "";
-    return `You played ${reached}, and all your calls were standard.${closedBy} With all four hands visible, ${target} makes, for ${worth}.`;
+  if (notes.every((note) => note.agreed)) {
+    const closedBy = `${closing.seat === seat ? "Your" : "Partner's"} ${callToString(closing.call)} ended the auction with ${combinedHcp} HCP between you.`;
+    return `You played ${reached}, and all your calls were standard. ${closedBy} With all four hands visible, ${target} makes, for ${worth}.`;
   }
 
   return `You played ${reached}, but ${target} was a better contract, worth ${worth}.`;

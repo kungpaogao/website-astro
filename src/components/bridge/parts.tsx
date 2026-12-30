@@ -110,11 +110,11 @@ export const CardBack: Component<{ compact?: boolean }> = (props) => (
 /** A face up hand, grouped by suit with the highest card first. */
 export const HandView: Component<{
   cards: readonly Card[];
-  playable?: (card: Card) => boolean;
+  playable: (card: Card) => boolean;
   onPlay?: (card: Card) => void;
   compact?: boolean;
   /** Fade the cards you may not play. Only meaningful while it is your turn. */
-  dimUnplayable?: boolean;
+  dimUnplayable: boolean;
   /** The card armed for playing, if it is in this hand. */
   selectedCard?: Card;
 }> = (props) => (
@@ -122,9 +122,7 @@ export const HandView: Component<{
     <For each={SUITS}>
       {(suit) => {
         const cards = () =>
-          props.cards
-            .filter((card) => cardSuit(card) === suit)
-            .sort((a, b) => cardRank(b) - cardRank(a));
+          props.cards.filter((card) => cardSuit(card) === suit);
         return (
           <Show when={cards().length > 0}>
             <div class="flex">
@@ -141,11 +139,8 @@ export const HandView: Component<{
                     <CardFace
                       card={card}
                       compact={props.compact}
-                      playable={props.playable?.(card) ?? false}
-                      dimmed={
-                        props.dimUnplayable === true &&
-                        !(props.playable?.(card) ?? false)
-                      }
+                      playable={props.playable(card)}
+                      dimmed={props.dimUnplayable && !props.playable(card)}
                       selected={props.selectedCard === card}
                       onPlay={props.onPlay}
                     />
@@ -296,9 +291,7 @@ export const AuctionTable: Component<{
 
 export const CallChip: Component<{ call: Call }> = (props) => {
   const strainColor = () =>
-    props.call.kind === "bid" && props.call.strain !== undefined
-      ? suitColor(props.call.strain)
-      : "text-stone-700";
+    props.call.kind === "bid" ? suitColor(props.call.strain) : "text-stone-700";
   return (
     <span class={clsx("font-medium", strainColor())}>
       {callToString(props.call)}

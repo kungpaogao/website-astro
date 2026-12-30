@@ -176,13 +176,7 @@ function bestFit(
   let bestLength = 7;
   for (const suit of SUITS) {
     const combined = hand.lengths[suit] + partnerLengths[suit];
-    const better =
-      combined > bestLength ||
-      (combined === bestLength &&
-        best !== undefined &&
-        isMajor(suit) &&
-        !isMajor(best));
-    if (combined >= 8 && better) {
+    if (combined > bestLength) {
       best = suit;
       bestLength = combined;
     }
@@ -559,7 +553,6 @@ function openingCall(
   cards: readonly Card[],
   view: View,
 ): Suggestion {
-  const auction = view.auction;
   const passesBefore = view.entries.length;
 
   if (hand.hcp >= 22) {
@@ -601,10 +594,9 @@ function openingCall(
     const seven = SUITS.find((suit) => hand.lengths[suit] >= 7);
     if (seven !== undefined && suitQuality(cards, seven) >= 9) {
       const level = hand.lengths[seven] >= 8 ? 4 : 3;
-      const call = at(auction, level, seven);
-      if (call && (level < 4 || isMajor(seven))) {
+      if (level < 4 || isMajor(seven)) {
         return {
-          call,
+          call: bid(level, seven),
           reason: `${hand.lengths[seven]} ${SUIT_SYMBOLS[seven]} and only ${hand.hcp} HCP: open high to take away the opponents' bidding room.`,
         };
       }
@@ -617,13 +609,10 @@ function openingCall(
         suitQuality(cards, suit) >= 8,
     );
     if (six !== undefined && hand.majors.every((major) => major === six)) {
-      const call = at(auction, 2, six);
-      if (call) {
-        return {
-          call,
-          reason: `With a good six card ${SUIT_SYMBOLS[six]} suit and ${hand.hcp} HCP, open a weak two.`,
-        };
-      }
+      return {
+        call: bid(2, six),
+        reason: `With a good six card ${SUIT_SYMBOLS[six]} suit and ${hand.hcp} HCP, open a weak two.`,
+      };
     }
   }
 
@@ -933,7 +922,6 @@ function notrumpOpenerRebid(
 ): Suggestion | undefined {
   const auction = view.auction;
   const partnerLast = lastBidOf(view.partner);
-  if (!partnerLast) return undefined;
   const base = notrumpBase(opening);
 
   const target = transferTarget(partnerLast, base);
@@ -1702,8 +1690,7 @@ function suggest(
   if (partnerOpened && myFirstCall) {
     const opening = view.opening.call;
     if (opening.strain === Strain.NoTrump && opening.level <= 2) {
-      const response = respondToNotrump(hand, view, opening.level);
-      if (response) return response;
+      return respondToNotrump(hand, view, opening.level);
     }
     return respondToSuitOpening(hand, cards, view, opening);
   }
@@ -1793,17 +1780,7 @@ export function suggestCall(
   seat?: Seat,
 ): Suggestion {
   const actualSeat = seat ?? seatToCall(auction);
-  let suggestion: Suggestion;
-  try {
-    suggestion = suggest(cards, auction, actualSeat);
-  } catch {
-    suggestion = { call: PASS, reason: `You have no clear bid.` };
-  }
-
-  if (!isLegalCall(auction, suggestion.call)) {
-    return { call: PASS, reason: suggestion.reason };
-  }
-  return suggestion;
+  return suggest(cards, auction, actualSeat);
 }
 
 /** Convenience wrapper used by the robots. */
@@ -1827,10 +1804,6 @@ export interface PlayerPicture {
  * consistent with the bidding.
  */
 export function inferFromAuction(auction: Auction, seat: Seat): PlayerPicture {
-  try {
-    const picture = readPartner(buildView(auction, partnerOf(seat)));
-    return { range: picture.range, lengths: picture.lengths };
-  } catch {
-    return { range: { ...UNKNOWN_RANGE }, lengths: [0, 0, 0, 0] };
-  }
+  const picture = readPartner(buildView(auction, partnerOf(seat)));
+  return { range: picture.range, lengths: picture.lengths };
 }

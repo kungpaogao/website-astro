@@ -26,7 +26,6 @@ import {
 } from "../../lib/bridge/cards";
 import type { Hands } from "../../lib/bridge/deal";
 import {
-  createPlayState,
   dummySeat,
   replayTrace,
   trickWinner,
@@ -99,19 +98,10 @@ export const Replay: Component<{
   const [ply, setPly] = createSignal(0);
   const [running, setRunning] = createSignal(false);
 
-  /**
-   * Every position of the hand. A trace only belongs to the deal and contract it
-   * was played with, so a mismatched set of props would throw on the first card
-   * that could not be played — the position before the opening lead is always
-   * safe, and a replay stuck at card zero beats a review that will not render.
-   */
-  const states = createMemo(() => {
-    try {
-      return replayTrace(props.contract, props.hands, props.trace);
-    } catch {
-      return [createPlayState(props.contract, props.hands)];
-    }
-  });
+  /** Every position of the hand. */
+  const states = createMemo(() =>
+    replayTrace(props.contract, props.hands, props.trace),
+  );
   const last = () => states().length - 1;
   const state = () => states()[Math.min(ply(), last())];
 
@@ -178,11 +168,7 @@ export const Replay: Component<{
     return `${SEAT_NAMES[seat]} to play.`;
   };
 
-  /** The note on the card just played, if the review had something to say. */
-  const note = () =>
-    ply() > 0
-      ? props.notes?.find((entry) => entry.ply === ply() - 1)
-      : undefined;
+  const note = () => props.notes?.find((entry) => entry.ply === ply() - 1);
 
   const SeatHand: Component<{ seat: Seat }> = (seatProps) => (
     <div class="w-24 sm:w-28">
