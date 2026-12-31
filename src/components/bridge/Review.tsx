@@ -36,7 +36,7 @@ const Section: Component<{ title?: string; children: JSX.Element }> = (
 ) => (
   <section>
     <Show when={props.title}>
-      <h2 class="mb-1 font-serif text-2xl leading-tight font-medium text-stone-900">
+      <h2 class="mb-2 font-serif text-2xl leading-tight font-medium text-stone-900">
         {props.title}
       </h2>
     </Show>
@@ -152,14 +152,14 @@ export const Review: Component<{
   }
 
   return (
-    <div class="flex flex-col gap-6">
+    <div class="flex flex-col gap-10">
       <Show when={props.origin === "link"}>
-        <p class="text-sm text-stone-600">This board came from a link.</p>
+        <p class="text-stone-600">This board came from a link.</p>
       </Show>
 
       <Section title="Result">
         <p class="text-stone-700">{props.analysis.headline}</p>
-        <div class="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm text-stone-600">
+        <div class="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-stone-600">
           <span>
             Your score:{" "}
             <strong
@@ -203,7 +203,7 @@ export const Review: Component<{
         </div>
 
         <Show when={props.analysis.par.contracts.length > 0}>
-          <p class="mt-2 text-sm text-stone-600">
+          <p class="mt-2 text-stone-600">
             Par is the result with perfect play by both sides:{" "}
             {props.analysis.par.contracts.map(parContractText).join(" or ")}.
           </p>
@@ -220,18 +220,18 @@ export const Review: Component<{
         <ul class="mt-3 flex flex-col gap-3">
           <For each={bidding().notes}>
             {(note) => (
-              <li class="text-sm">
-                <div class="flex items-baseline gap-2">
+              <li>
+                <div class="flex flex-wrap items-baseline gap-x-2">
                   <span class="font-medium text-stone-900">
                     {describeCall(note.call)}
                   </span>
                   <Show
                     when={!note.agreed}
                     fallback={
-                      <span class="text-xs text-emerald-700">standard</span>
+                      <span class="text-sm text-emerald-700">standard</span>
                     }
                   >
-                    <span class="text-xs text-amber-700">
+                    <span class="text-sm text-amber-700">
                       standard: {callToString(note.suggested)}
                     </span>
                   </Show>
@@ -249,9 +249,9 @@ export const Review: Component<{
           <ul class="mt-3 flex flex-col gap-3">
             <For each={play().notes}>
               {(note) => (
-                <li class="text-sm">
-                  <div class="flex items-baseline gap-2">
-                    <span class="text-xs tracking-wide text-stone-500 uppercase">
+                <li>
+                  <div class="flex flex-wrap items-baseline gap-x-2">
+                    <span class="text-sm tracking-wide text-stone-500 uppercase">
                       Trick {note.trick}
                     </span>
                     <span
@@ -263,12 +263,12 @@ export const Review: Component<{
                       {cardName(note.card)}
                     </span>
                     <Show when={isFromDummy(note)}>
-                      <span class="text-xs text-stone-500">from dummy</span>
+                      <span class="text-sm text-stone-500">from dummy</span>
                     </Show>
-                    <span class="text-xs text-amber-700">
+                    <span class="text-sm text-amber-700">
                       −{note.tricksLost} trick{note.tricksLost === 1 ? "" : "s"}
                     </span>
-                    <span class="text-xs text-stone-500">
+                    <span class="text-sm text-stone-500">
                       better: {note.best.map(cardName).join(", ")}
                     </span>
                   </div>
@@ -280,27 +280,29 @@ export const Review: Component<{
             </For>
           </ul>
         </Show>
+
+        <Show when={contract()}>
+          {(contract) => (
+            <>
+              <h3 class="mt-5 mb-2 font-serif text-xl leading-tight font-medium text-stone-900">
+                Replay
+              </h3>
+              <Replay
+                hands={props.record.hands}
+                contract={contract()}
+                trace={props.record.trace}
+                seat={props.seat}
+                notes={play().notes}
+              />
+            </>
+          )}
+        </Show>
       </Section>
 
-      <Show
-        when={contract()}
-        fallback={
-          <Section title="The deal">
-            <AllHands hands={props.hands} />
-          </Section>
-        }
-      >
-        {(contract) => (
-          <Section title="Replay the board">
-            <Replay
-              hands={props.record.hands}
-              contract={contract()}
-              trace={props.record.trace}
-              seat={props.seat}
-              notes={play().notes}
-            />
-          </Section>
-        )}
+      <Show when={!contract()}>
+        <Section title="The deal">
+          <AllHands hands={props.hands} />
+        </Section>
       </Show>
 
       <Section title="Tricks with perfect play">

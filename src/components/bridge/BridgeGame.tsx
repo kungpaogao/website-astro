@@ -10,6 +10,7 @@
 import clsx from "clsx";
 import {
   batch,
+  createEffect,
   createSignal,
   onCleanup,
   onMount,
@@ -150,6 +151,12 @@ const BridgeGame: Component = () => {
       .then(() => (shared ? openBoardCode(shared) : startBoard(1)))
       .catch((cause: Error) => setError(cause.message));
     onCleanup(() => created.dispose());
+  });
+
+  createEffect(() => {
+    // The intro is static text in `bridge.astro`, outside this component.
+    const intro = document.getElementById("bridge-intro");
+    if (intro) intro.hidden = phase() === "review";
   });
 
   const contract = (): Contract | undefined => state()?.contract;

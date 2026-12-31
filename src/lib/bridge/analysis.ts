@@ -310,7 +310,7 @@ function positionInTrick(
 }
 
 /** Short advice for the position, or nothing when only the facts are certain. */
-function adviceFor(
+export function adviceFor(
   state: PlayState,
   card: Card,
   best: Card[],
@@ -334,7 +334,8 @@ function adviceFor(
       : `${SUIT_SYMBOLS[suit]} was the suit to lead.`;
   }
 
-  if (better !== undefined) {
+  const isFollowing = cardSuit(card) === cardSuit(state.current.cards[0]);
+  if (better !== undefined && isFollowing) {
     if (where === "second") {
       return isHigher
         ? `Second hand usually plays low, but here you need the ${cardName(better)}.`
@@ -352,12 +353,12 @@ function adviceFor(
   if (cardSuit(card) !== trump && ruff !== undefined) {
     return `Ruff with the ${cardName(ruff)}.`;
   }
-  if (cardSuit(card) !== cardSuit(state.current.cards[0])) {
-    return `This was the wrong discard. Keep the ${played}.`;
+  if (better !== undefined) {
+    return isHigher
+      ? ""
+      : `Play the ${cardName(better)} and keep the ${played}.`;
   }
-  if (better !== undefined && !isHigher) {
-    return `Play the ${cardName(better)} and keep the ${played}.`;
-  }
+  if (!isFollowing) return `This was the wrong discard. Keep the ${played}.`;
   return "";
 }
 

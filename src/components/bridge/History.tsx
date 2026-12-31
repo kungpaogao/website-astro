@@ -28,7 +28,7 @@ export const HistoryTable: Component<{
     <>
       <div class="overflow-x-auto">
         <table class="w-full min-w-[18rem] text-left text-sm">
-          <caption class="mb-2 text-left text-xs text-stone-500">
+          <caption class="mb-2 text-left text-base text-stone-600">
             {props.entries.length} boards, total{" "}
             <span class="tabular-nums">{signed(total())}</span>. Saved in this
             browser only.
