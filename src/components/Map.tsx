@@ -23,7 +23,7 @@ interface MapProps {
 const Popup: Component<{ place: Place }> = ({ place }) => {
   return (
     <div class="mb-[1px] rounded-sm bg-white p-3 drop-shadow-2xl">
-      <p class="m-0 text-stone-600">This is a popup for {place.name}.</p>
+      <p class="m-0 text-black/60">This is a popup for {place.name}.</p>
     </div>
   );
 };
@@ -156,7 +156,7 @@ const Sheet: Component<{ place: () => Place }> = (props) => {
           Notes: <i>{props.place().notes}</i>
         </p>
       </Show>
-      <p class="text-stone-600">
+      <p class="text-black/60">
         Added on {format(new Date(props.place().timestampMs), "yyyy-MM-dd")}
       </p>
     </div>

@@ -15,7 +15,7 @@ html {
 
 .task-list-item-done {
   text-decoration: line-through;
-  color: theme("colors.stone.600") !important;
+  color: rgb(0 0 0 / 60%) !important;
 }
 
 input[type="checkbox"]:disabled.task-list-item-checkbox {
