@@ -201,7 +201,7 @@ const BridgeGame: Component = () => {
       return `Click ${cardName(card)} again to play it.`;
     const call = selectedCall();
     if (call !== undefined && yourTurnToBid())
-      return `Click ${callToString(call)} again to bid it.`;
+      return `Click ${callToString(call)} again to confirm.`;
     return undefined;
   };
 
@@ -336,8 +336,7 @@ const BridgeGame: Component = () => {
 
   /** The prompt shown for whoever is on play. */
   function describeTurn(current: PlayState): string {
-    if (isPlayComplete(current))
-      return "Working out what the cards were worth…";
+    if (isPlayComplete(current)) return "Reviewing the board…";
     const seat = seatToPlay(current);
     if (!humanControls(seat)) return `${SEAT_NAMES[seat]} is thinking…`;
     return seat === dummy() ? "Play a card from dummy." : "Your turn.";
@@ -410,7 +409,7 @@ const BridgeGame: Component = () => {
 
     setPhase("analysing");
     setBusy(false);
-    setStatus("Working out what the cards were worth…");
+    setStatus("Reviewing the board…");
 
     const trace = finished ? playedCards(finished) : [];
 
@@ -485,9 +484,13 @@ const BridgeGame: Component = () => {
     try {
       opened = decodeBoard(packed);
     } catch {
-      setStatus("That link did not describe a board, so here is a fresh one.");
       window.history.replaceState(null, "", window.location.pathname);
       await startBoard(1);
+      // Set after the robots have bid, or their status would replace it.
+      if (yourTurnToBid())
+        setStatus(
+          "That link is not a valid board, so this is a new one. Your call.",
+        );
       return;
     }
 
@@ -517,7 +520,7 @@ const BridgeGame: Component = () => {
       setBusy(false);
       setState(finished);
       setPhase("analysing");
-      setStatus("Working out what the cards were worth…");
+      setStatus("Reviewing the board…");
     });
 
     try {
@@ -681,7 +684,8 @@ const BridgeGame: Component = () => {
       <Show when={error()}>
         {(message) => (
           <div class="border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-            The bridge engine could not start: {message()}
+            The solver stopped working. Reload the page to try again. (
+            {message()})
           </div>
         )}
       </Show>
@@ -729,8 +733,8 @@ const BridgeGame: Component = () => {
         </Show>
         <Show when={phase() === "play"}>
           <span class="text-stone-500 tabular-nums">
-            Tricks <strong class="text-stone-900">{ourTricks()}</strong> —{" "}
-            <strong class="text-stone-900">{theirTricks()}</strong>
+            Tricks won <strong class="text-stone-900">{ourTricks()}</strong>,
+            lost <strong class="text-stone-900">{theirTricks()}</strong>
           </span>
         </Show>
         <span class="ml-auto text-stone-500 italic">
@@ -844,7 +848,7 @@ const BridgeGame: Component = () => {
             onClick={() => void startBoard(boardNumber() + 1)}
             class="border border-stone-300 bg-white px-3 py-1.5 text-sm text-stone-700 transition hover:border-stone-800"
           >
-            Skip to a new board
+            Skip this board
           </button>
         </div>
       </Show>

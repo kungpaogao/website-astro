@@ -12,11 +12,17 @@ import {
   BIDDING_ORDER,
   callToString,
   contractToString,
+  type Call,
 } from "../../lib/bridge/auction";
-import type { BoardAnalysis } from "../../lib/bridge/analysis";
+import {
+  parContractText,
+  type BoardAnalysis,
+  type PlayNote,
+} from "../../lib/bridge/analysis";
 import type { Hands } from "../../lib/bridge/deal";
 import type { BoardRecord } from "../../lib/bridge/share";
 import type { HistoryEntry } from "../../lib/bridge/history";
+import { dummySeat } from "../../lib/bridge/play";
 import { AuctionTable, HandText, suitColor } from "./parts";
 import { Replay } from "./Replay";
 import { HistoryTable } from "./History";
@@ -45,8 +51,8 @@ const DoubleDummyTable: Component<{ analysis: BoardAnalysis }> = (props) => (
         across the page and leave the strains stranded from their declarer. */}
     <table class="w-full max-w-md min-w-[18rem] text-center text-sm">
       <caption class="mb-2 text-left text-xs text-stone-500">
-        Tricks each declarer can take with perfect play by everybody. Seven
-        tricks is a contract at the one level.
+        Tricks each declarer takes when everyone plays perfectly. A contract
+        needs six tricks more than its level.
       </caption>
       <thead>
         <tr class="text-xs text-stone-500">
@@ -107,6 +113,13 @@ const AllHands: Component<{ hands: Hands }> = (props) => (
   </div>
 );
 
+function describeCall(call: Call): string {
+  if (call.kind === "pass") return "You passed";
+  if (call.kind === "double") return "You doubled";
+  if (call.kind === "redouble") return "You redoubled";
+  return `You bid ${callToString(call)}`;
+}
+
 export const Review: Component<{
   analysis: BoardAnalysis;
   hands: Hands;
@@ -123,6 +136,10 @@ export const Review: Component<{
   const bidding = () => props.analysis.bidding;
   const play = () => props.analysis.play;
   const contract = () => props.analysis.contract;
+  const isFromDummy = (note: PlayNote) => {
+    const current = contract();
+    return current !== undefined && note.seat === dummySeat(current);
+  };
   const [copyState, setCopyState] = createSignal<"idle" | "copied" | "failed">(
     "idle",
   );
@@ -145,9 +162,7 @@ export const Review: Component<{
         <p class="text-sm text-stone-600">
           {props.origin === "history"
             ? "You played this board earlier."
-            : "This board came from a link."}{" "}
-          The review below is the whole hand as it was played, and the replay
-          walks through it card by card.
+            : "This board came from a link."}
         </p>
       </Show>
 
@@ -167,7 +182,7 @@ export const Review: Component<{
             </strong>
           </span>
           <span>
-            Best available:{" "}
+            Par:{" "}
             <strong class="text-stone-900 tabular-nums">
               {props.analysis.parScore >= 0 ? "+" : ""}
               {props.analysis.parScore}
@@ -188,32 +203,23 @@ export const Review: Component<{
                     : "text-amber-700",
                 )}
               >
-                {props.analysis.impsVsPar > 0 ? "+" : ""}
-                {props.analysis.impsVsPar} IMPs
+                {Math.abs(props.analysis.impsVsPar)}{" "}
+                {Math.abs(props.analysis.impsVsPar) === 1 ? "IMP" : "IMPs"}
               </strong>{" "}
-              {props.analysis.impsVsPar > 0 ? "better than" : "off"} par
+              {props.analysis.impsVsPar > 0 ? "above" : "below"} par
             </Show>
           </span>
-          <Show when={props.analysis.contract}>
-            {(contract) => (
-              <span>
-                {contractToString(contract())} is worth{" "}
-                {props.analysis.makeable} tricks double dummy
-              </span>
-            )}
-          </Show>
         </div>
 
         <p class="mt-3 border-t border-stone-100 pt-2 text-xs text-stone-500">
-          <strong class="text-stone-600">Best available</strong> is the par
-          score — what you would have scored if every player at the table, you
-          included, had bid and played perfectly with all four hands face up. It
-          is an equilibrium between two perfect sides rather than a ceiling on
-          your own result, so it can be negative when the cards belong to the
-          opponents, and you can beat it when a robot errs.
+          Par is your score if all four players saw every card and played
+          perfectly. It is negative when the cards favor the opponents. You can
+          beat it when a robot makes a mistake. IMPs are the scale that team
+          matches use to compare scores.
           <Show when={props.analysis.par.contracts.length > 0}>
             {" "}
-            Par here is {props.analysis.par.contracts.join(" or ")}.
+            The par contract here is{" "}
+            {props.analysis.par.contracts.map(parContractText).join(" or ")}.
           </Show>
         </p>
       </Section>
@@ -229,22 +235,21 @@ export const Review: Component<{
           {(best) => (
             <>
               <p class="mt-2 text-sm text-stone-600">
-                Best contract double dummy:{" "}
+                Best contract with all four hands visible:{" "}
                 <strong class="text-stone-900">
                   {contractToString(best().contract)} by{" "}
                   {SEAT_NAMES[best().contract.declarer]}
-                </strong>{" "}
-                — {best().tricks} tricks, worth {best().score}. Your side held{" "}
-                {bidding().combinedHcp} HCP between the two hands.
+                </strong>
+                , {best().tricks} tricks, worth {best().score}. Your side held{" "}
+                {bidding().combinedHcp} high card points (HCP).
               </p>
-              <p class="mt-2 text-xs text-stone-500">
-                That is the most the cards are worth with all four hands face
-                up, not a contract the bidding was meant to find. Game is
-                normally bid on about 25 combined points and a small slam on
-                about 33, so a double dummy contract well above what your side
-                held is a fact about how the cards lie rather than a bid you
-                missed.
-              </p>
+              {/* 400 is the lowest score for a game. */}
+              <Show when={best().score >= 400}>
+                <p class="mt-2 text-xs text-stone-500">
+                  The bidding cannot always find this contract. A side usually
+                  needs about 25 HCP to bid game and 33 to bid a small slam.
+                </p>
+              </Show>
             </>
           )}
         </Show>
@@ -255,7 +260,7 @@ export const Review: Component<{
               <li class="text-sm">
                 <div class="flex items-baseline gap-2">
                   <span class="font-medium text-stone-900">
-                    You bid {callToString(note.call)}
+                    {describeCall(note.call)}
                   </span>
                   <Show
                     when={!note.agreed}
@@ -264,7 +269,7 @@ export const Review: Component<{
                     }
                   >
                     <span class="text-xs text-amber-700">
-                      standard bid: {callToString(note.suggested)}
+                      standard: {callToString(note.suggested)}
                     </span>
                   </Show>
                 </div>
@@ -294,6 +299,9 @@ export const Review: Component<{
                     >
                       {cardName(note.card)}
                     </span>
+                    <Show when={isFromDummy(note)}>
+                      <span class="text-xs text-stone-500">from dummy</span>
+                    </Show>
                     <span class="text-xs text-amber-700">
                       −{note.tricksLost} trick{note.tricksLost === 1 ? "" : "s"}
                     </span>
@@ -301,7 +309,9 @@ export const Review: Component<{
                       better: {note.best.map(cardName).join(", ")}
                     </span>
                   </div>
-                  <p class="mt-0.5 text-stone-600">{note.explanation}</p>
+                  <Show when={note.advice}>
+                    <p class="mt-0.5 text-stone-600">{note.advice}</p>
+                  </Show>
                 </li>
               )}
             </For>
@@ -323,9 +333,8 @@ export const Review: Component<{
         {(contract) => (
           <Section title="Replay the board">
             <p class="mb-3 text-sm text-stone-600">
-              All four hands are face up. Step through the cards to see how the
-              tricks actually went; where the review had something to say about
-              a card, it appears as that card is played.
+              Step through the play one card at a time. A note appears at each
+              card that cost you a trick.
             </p>
             <Replay
               hands={props.record.hands}
@@ -346,9 +355,7 @@ export const Review: Component<{
         {(url) => (
           <Section title="Share this board">
             <p class="mb-2 text-sm text-stone-600">
-              The whole board — the deal, the auction and all fifty two cards —
-              packs into this link, so anyone who opens it sees exactly this
-              review.
+              This link opens the same deal, auction, play and review.
             </p>
             <div class="flex flex-wrap gap-2">
               <input
@@ -376,11 +383,7 @@ export const Review: Component<{
       </Show>
 
       <Show when={props.history.length > 1}>
-        <Section title="Boards you have played">
-          <p class="mb-2 text-sm text-stone-600">
-            Every board you finish is filed here by its code, so any of them can
-            be opened again — review, replay and all.
-          </p>
+        <Section title="Your boards">
           <HistoryTable
             entries={props.history}
             currentCode={props.currentCode}
