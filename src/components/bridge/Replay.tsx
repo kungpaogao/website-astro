@@ -321,10 +321,6 @@ export const Replay: Component<{
           class="w-full accent-stone-800"
         />
       </label>
-
-      <p class="text-xs text-stone-500">
-        Click the replay to step through it with the arrow keys.
-      </p>
     </div>
   );
 };

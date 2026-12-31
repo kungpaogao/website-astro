@@ -11,7 +11,6 @@ import {
 import {
   BIDDING_ORDER,
   callToString,
-  contractToString,
   type Call,
 } from "../../lib/bridge/auction";
 import {
@@ -50,10 +49,6 @@ const DoubleDummyTable: Component<{ analysis: BoardAnalysis }> = (props) => (
     {/* Five narrow columns of digits: left to itself the table would stretch
         across the page and leave the strains stranded from their declarer. */}
     <table class="w-full max-w-md min-w-[18rem] text-center text-sm">
-      <caption class="mb-2 text-left text-xs text-stone-500">
-        Tricks each declarer takes when everyone plays perfectly. A contract
-        needs six tricks more than its level.
-      </caption>
       <thead>
         <tr class="text-xs text-stone-500">
           <th class="text-left font-medium">Declarer</th>
@@ -158,12 +153,8 @@ export const Review: Component<{
 
   return (
     <div class="flex flex-col gap-6">
-      <Show when={props.origin !== "dealt"}>
-        <p class="text-sm text-stone-600">
-          {props.origin === "history"
-            ? "You played this board earlier."
-            : "This board came from a link."}
-        </p>
+      <Show when={props.origin === "link"}>
+        <p class="text-sm text-stone-600">This board came from a link.</p>
       </Show>
 
       <Section title="Result">
@@ -211,17 +202,12 @@ export const Review: Component<{
           </span>
         </div>
 
-        <p class="mt-3 border-t border-stone-100 pt-2 text-xs text-stone-500">
-          Par is your score if all four players saw every card and played
-          perfectly. It is negative when the cards favor the opponents. You can
-          beat it when a robot makes a mistake. IMPs are the scale that team
-          matches use to compare scores.
-          <Show when={props.analysis.par.contracts.length > 0}>
-            {" "}
-            The par contract here is{" "}
+        <Show when={props.analysis.par.contracts.length > 0}>
+          <p class="mt-2 text-sm text-stone-600">
+            Par is the result with perfect play by both sides:{" "}
             {props.analysis.par.contracts.map(parContractText).join(" or ")}.
-          </Show>
-        </p>
+          </p>
+        </Show>
       </Section>
 
       <Section title="The auction">
@@ -230,29 +216,6 @@ export const Review: Component<{
         </div>
 
         <p class="text-stone-700">{bidding().summary}</p>
-
-        <Show when={bidding().best}>
-          {(best) => (
-            <>
-              <p class="mt-2 text-sm text-stone-600">
-                Best contract with all four hands visible:{" "}
-                <strong class="text-stone-900">
-                  {contractToString(best().contract)} by{" "}
-                  {SEAT_NAMES[best().contract.declarer]}
-                </strong>
-                , {best().tricks} tricks, worth {best().score}. Your side held{" "}
-                {bidding().combinedHcp} high card points (HCP).
-              </p>
-              {/* 400 is the lowest score for a game. */}
-              <Show when={best().score >= 400}>
-                <p class="mt-2 text-xs text-stone-500">
-                  The bidding cannot always find this contract. A side usually
-                  needs about 25 HCP to bid game and 33 to bid a small slam.
-                </p>
-              </Show>
-            </>
-          )}
-        </Show>
 
         <ul class="mt-3 flex flex-col gap-3">
           <For each={bidding().notes}>
@@ -324,18 +287,11 @@ export const Review: Component<{
         fallback={
           <Section title="The deal">
             <AllHands hands={props.hands} />
-            <p class="mt-3 text-xs text-stone-500">
-              You sat {SEAT_NAMES[props.seat]}.
-            </p>
           </Section>
         }
       >
         {(contract) => (
           <Section title="Replay the board">
-            <p class="mb-3 text-sm text-stone-600">
-              Step through the play one card at a time. A note appears at each
-              card that cost you a trick.
-            </p>
             <Replay
               hands={props.record.hands}
               contract={contract()}
@@ -347,16 +303,13 @@ export const Review: Component<{
         )}
       </Show>
 
-      <Section title="Makeable contracts">
+      <Section title="Tricks with perfect play">
         <DoubleDummyTable analysis={props.analysis} />
       </Section>
 
       <Show when={props.shareUrl}>
         {(url) => (
           <Section title="Share this board">
-            <p class="mb-2 text-sm text-stone-600">
-              This link opens the same deal, auction, play and review.
-            </p>
             <div class="flex flex-wrap gap-2">
               <input
                 type="text"
