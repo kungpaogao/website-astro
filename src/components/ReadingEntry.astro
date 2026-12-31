@@ -23,6 +23,6 @@ const date = parseProperty(page.properties["Date"]);
   {
     page.properties["Tags"]["multi_select"]
       .filter((tag) => tag.name !== "wow")
-      .map((tag) => <span class="text-gray-400">#{tag.name} </span>)
+      .map((tag) => <span class="text-stone-600">#{tag.name} </span>)
   }
 </div>
