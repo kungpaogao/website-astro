@@ -250,7 +250,7 @@ function biddingSummary(
 
   const target = contractToString(best.contract);
   if (!contract) {
-    return "The board was passed out.";
+    return `Your side could make ${target}, worth ${best.score}.`;
   }
 
   const ours = isSameSide(contract.declarer, seat);
@@ -261,7 +261,7 @@ function biddingSummary(
   }
 
   if (!ours) {
-    return `The opponents won the auction with ${reached}.`;
+    return `The opponents won the auction with ${reached}. Your side could make ${target}, worth ${best.score}.`;
   }
 
   const gap = actual ? best.score - actual.score : 0;

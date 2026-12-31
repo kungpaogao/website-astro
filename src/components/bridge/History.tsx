@@ -29,9 +29,9 @@ export const HistoryTable: Component<{
       <div class="overflow-x-auto">
         <table class="w-full min-w-[18rem] text-left text-sm">
           <caption class="mb-2 text-left text-xs text-stone-500">
-            Open a contract to see its review again. Saved in this browser only.{" "}
             {props.entries.length} boards, total{" "}
-            <span class="tabular-nums">{signed(total())}</span>.
+            <span class="tabular-nums">{signed(total())}</span>. Saved in this
+            browser only.
           </caption>
           <thead>
             <tr class="text-xs tracking-wide text-stone-500 uppercase">
