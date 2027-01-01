@@ -6,7 +6,7 @@
 
 .prose {
   @apply prose-neutral;
-  --tw-prose-bullets: var(--color-black);
+  --tw-prose-bullets: rgb(0 0 0 / 60%);
 
   p {
     line-height: var(--prose-paragraph-line-height);
