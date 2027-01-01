@@ -14,16 +14,13 @@ const layoutProps: Props = {
 <Layout {...layoutProps} className="mx-auto w-full max-w-prose">
   {
     /*
-    `prose` is scoped to the header rather than the page: it gives the title and
-    the standfirst the same type and spacing as Blog and Reading, without its
-    table and list rules reaching the game below.
+    `prose` is scoped to the header rather than the page: it gives the title
+    the same type and spacing as Blog and Reading, without its table and list
+    rules reaching the game below.
   */
   }
   <header class="prose mb-6">
     <h1>Bridge</h1>
-    <p id="bridge-intro">
-      Play South against three robots, then see how you did.
-    </p>
   </header>
 
   <BridgeGame client:only="solid-js" />
