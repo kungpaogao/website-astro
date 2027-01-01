@@ -288,6 +288,23 @@ logic that lessons and practice share.
 
 ---
 
+## Morse Code
+
+`/morse` teaches Morse code by sound with the Koch method. Learn mode plays a
+character and the player picks it. It starts with K and M, and adds one
+character at 18 right of the last 20. Review mode has flash cards.
+
+`src/lib/morse-lessons.ts` holds the order, the unlock rule and the saved
+progress. `src/lib/morse.ts` holds the codes and the flash card queue.
+
+- **Sounds stay at 20 words per minute.** A beginner can count the dots and
+  dashes of a slower sound, and then has to learn the character again at speed.
+- **Learn mode hides the code until the answer**, for the same reason.
+- **The same character can come twice in a row.** Otherwise the first lesson
+  would only alternate between K and M.
+
+---
+
 ## Styling Conventions
 
 ### Color System

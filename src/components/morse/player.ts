@@ -1,10 +1,22 @@
 import { toneTimings } from "../../lib/morse";
 
-/** One dot at 15 words per minute. */
-const DOT_SECONDS = 0.08;
+/**
+ * One dot at 20 words per minute. Slower sounds let a beginner count dots and
+ * dashes, which is the habit that the lessons exist to prevent.
+ */
+const DOT_SECONDS = 0.06;
 const PITCH_HZ = 600;
 /** A tone that starts or stops at once makes a click. */
 const FADE_SECONDS = 0.005;
+
+/** Without "playback", an iPhone in silent mode plays nothing. */
+function openContext(): AudioContext {
+  const { audioSession } = navigator as Navigator & {
+    audioSession?: { type: string };
+  };
+  if (audioSession) audioSession.type = "playback";
+  return new AudioContext();
+}
 
 export function createPlayer() {
   let context: AudioContext | undefined;
@@ -17,7 +29,7 @@ export function createPlayer() {
 
   const play = (code: string) => {
     stop();
-    context ??= new AudioContext();
+    context ??= openContext();
     void context.resume();
 
     const oscillator = context.createOscillator();

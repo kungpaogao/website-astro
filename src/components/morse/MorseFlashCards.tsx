@@ -2,7 +2,6 @@ import clsx from "clsx";
 import {
   batch,
   createSignal,
-  For,
   onCleanup,
   onMount,
   Show,
@@ -13,65 +12,28 @@ import {
   describeCode,
   gradeFirst,
   shuffle,
-  toneTimings,
   type DeckId,
+  type MorseCard,
 } from "../../lib/morse";
 import { createPlayer } from "./player";
+import {
+  CodeMarks,
+  focusRing,
+  primaryButton,
+  secondaryButton,
+  select,
+} from "./ui";
 
 type Front = "symbol" | "code";
+type ReviewDeckId = DeckId | "known";
 
-const focusRing =
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900";
+const MorseFlashCards: Component<{ known: MorseCard[] }> = (props) => {
+  const cardsIn = (id: ReviewDeckId) =>
+    id === "known" ? props.known : DECKS[id];
 
-const button = clsx(
-  "min-h-11 cursor-pointer border px-2 text-sm font-medium transition-colors motion-reduce:transition-none disabled:cursor-default",
-  focusRing,
-);
-
-const secondaryButton = clsx(
-  button,
-  "border-black/20 bg-white text-neutral-900 enabled:hover:border-neutral-900 disabled:border-black/10 disabled:bg-transparent disabled:text-black/40",
-);
-
-const primaryButton = clsx(
-  button,
-  "border-neutral-900 bg-neutral-900 text-white enabled:hover:bg-neutral-700 disabled:border-black/10 disabled:bg-black/10 disabled:text-black/40",
-);
-
-const select = clsx(
-  "min-h-11 w-full border border-black/20 bg-white px-2 text-base text-neutral-900 transition-colors hover:border-neutral-900 motion-reduce:transition-none sm:text-sm",
-  focusRing,
-);
-
-const CodeMarks: Component<{ code: string }> = (props) => {
-  const tones = () => toneTimings(props.code);
-  const width = () => tones().reduce((sum, t) => sum + t.duration + 1, -1);
-
-  return (
-    <svg
-      viewBox={`0 0 ${width()} 1`}
-      fill="currentColor"
-      aria-hidden="true"
-      class="h-3 w-auto sm:h-5"
-    >
-      <For each={tones()}>
-        {(tone) => (
-          <rect
-            x={tone.start}
-            width={tone.duration}
-            height="1"
-            rx={tone.duration === 1 ? 0.5 : 0}
-          />
-        )}
-      </For>
-    </svg>
-  );
-};
-
-const MorseFlashCards: Component = () => {
-  const [deck, setDeck] = createSignal<DeckId>("letters");
+  const [deck, setDeck] = createSignal<ReviewDeckId>("known");
   const [front, setFront] = createSignal<Front>("code");
-  const [queue, setQueue] = createSignal(shuffle(DECKS.letters));
+  const [queue, setQueue] = createSignal(shuffle(cardsIn("known")));
   const [revealed, setRevealed] = createSignal(false);
   const [typed, setTyped] = createSignal("");
   const player = createPlayer();
@@ -81,7 +43,7 @@ const MorseFlashCards: Component = () => {
   let revealButton: HTMLButtonElement | undefined;
   let restartButton: HTMLButtonElement | undefined;
 
-  const total = () => DECKS[deck()].length;
+  const total = () => cardsIn(deck()).length;
   const card = () => queue()[0];
   const codeVisible = () =>
     card() !== undefined && (front() === "code" || revealed());
@@ -94,11 +56,11 @@ const MorseFlashCards: Component = () => {
     setTyped("");
   };
 
-  const start = (id: DeckId) => {
+  const start = (id: ReviewDeckId) => {
     player.stop();
     batch(() => {
       setDeck(id);
-      setQueue(shuffle(DECKS[id]));
+      setQueue(shuffle(cardsIn(id)));
       hideAnswer();
     });
   };
@@ -125,7 +87,7 @@ const MorseFlashCards: Component = () => {
 
   const answer = (text: string) => {
     const symbol = text.slice(-1).toUpperCase();
-    if (revealed() || !DECKS[deck()].some((item) => item.symbol === symbol))
+    if (revealed() || !cardsIn(deck()).some((item) => item.symbol === symbol))
       return;
     batch(() => {
       setTyped(symbol);
@@ -207,11 +169,14 @@ const MorseFlashCards: Component = () => {
           <select
             class={select}
             value={deck()}
-            onChange={(event) => start(event.currentTarget.value as DeckId)}
+            onChange={(event) =>
+              start(event.currentTarget.value as ReviewDeckId)
+            }
           >
-            <option value="letters">Letters</option>
-            <option value="numbers">Numbers</option>
-            <option value="all">Both</option>
+            <option value="known">Learned so far</option>
+            <option value="letters">All letters</option>
+            <option value="numbers">All numbers</option>
+            <option value="all">Everything</option>
           </select>
         </label>
         <label class="flex flex-col gap-1">
@@ -230,7 +195,7 @@ const MorseFlashCards: Component = () => {
       </div>
 
       <p class="text-sm text-black/60 tabular-nums">
-        {total() - queue().length} of {total()} learned
+        {total() - queue().length} of {total()} done
       </p>
 
       <Show
