@@ -23,12 +23,21 @@ const dbPages2026 = await queryNotionDatabase(
   { sorts: [{ property: "Date", direction: "descending" }] },
 );
 
+const dbPages2027 = await queryNotionDatabase(
+  import.meta.env.NOTION_DB_ID_KNOWLEDGE_2027,
+  { sorts: [{ property: "Date", direction: "descending" }] },
+);
+
 const pageProperties = await getPageProperties(pageId);
 const pageContent = marked.parse(parseBlocks(await getBlock(pageId)));
 ---
 
 <Layout {...pageProperties} className="prose mx-auto">
   <Fragment set:html={pageContent} />
+  <h2 class="sticky top-12 bg-stone-100 !pt-1 pb-1 z-15">2027</h2>
+  <div class="mt-3 flex flex-col items-start gap-3">
+    {dbPages2027.map((page) => <ReadingEntry page={page} />)}
+  </div>
   <h2 class="sticky top-12 bg-stone-100 !pt-1 pb-1 z-15">2026</h2>
   <div class="mt-3 flex flex-col items-start gap-3">
     {dbPages2026.map((page) => <ReadingEntry page={page} />)}
