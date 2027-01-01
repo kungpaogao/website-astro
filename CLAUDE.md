@@ -53,7 +53,7 @@ Callouts render as code blocks. Nested children of toggles do not render correct
 ### Multi-Framework Strategy
 
 - **Astro:** Layouts, routing, static content, and images (`<Image />` from `astro:assets`)
-- **Solid.js:** Interactive components (map, bridge, dapple, minesweeper), loaded with `client:only="solid-js"`
+- **Solid.js:** Interactive components (map, bridge, dapple, minesweeper, morse), loaded with `client:only="solid-js"`
 - **React:** Only supports Satori. The integration's `include` in `astro.config.mjs` covers `satori.tsx` and nothing else
 
 ---
@@ -285,6 +285,23 @@ logic that lessons and practice share.
 - **No deduction uses the total mine count**, because the page never gives it.
 - **Boards are at most 7 columns wide**, so that cells stay large enough to tap
   on a 320px screen.
+
+---
+
+## Morse Code
+
+`/morse` teaches Morse code by sound with the Koch method. Learn mode plays a
+character and the player picks it. It starts with K and M, and adds one
+character at 18 right of the last 20. Review mode has flash cards.
+
+`src/lib/morse-lessons.ts` holds the order, the unlock rule and the saved
+progress. `src/lib/morse.ts` holds the codes and the flash card queue.
+
+- **Sounds stay at 20 words per minute.** A beginner can count the dots and
+  dashes of a slower sound, and then has to learn the character again at speed.
+- **Learn mode hides the code until the answer**, for the same reason.
+- **The same character can come twice in a row.** Otherwise the first lesson
+  would only alternate between K and M.
 
 ---
 
