@@ -1,0 +1,25 @@
+---
+import type { Props } from "../components/Head.astro";
+import Layout from "../layouts/Layout.astro";
+import MorseFlashCards from "../components/morse/MorseFlashCards.tsx";
+
+const layoutProps: Props = {
+  title: "Morse code",
+  description: "Learn Morse code letters and numbers with flash cards.",
+  path: "/morse",
+};
+---
+
+<Layout {...layoutProps} className="mx-auto w-full max-w-prose">
+  <header class="prose mb-6">
+    <h1>{layoutProps.title}</h1>
+  </header>
+
+  <MorseFlashCards client:only="solid-js" />
+
+  <noscript>
+    <p class="mt-6 border border-black/10 bg-white p-4 text-neutral-900">
+      This page needs JavaScript. The flash cards run in your browser.
+    </p>
+  </noscript>
+</Layout>

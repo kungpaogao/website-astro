@@ -53,7 +53,7 @@ Callouts render as code blocks. Nested children of toggles do not render correct
 ### Multi-Framework Strategy
 
 - **Astro:** Layouts, routing, static content, and images (`<Image />` from `astro:assets`)
-- **Solid.js:** Interactive components (map, bridge, dapple, minesweeper), loaded with `client:only="solid-js"`
+- **Solid.js:** Interactive components (map, bridge, dapple, minesweeper, morse), loaded with `client:only="solid-js"`
 - **React:** Only supports Satori. The integration's `include` in `astro.config.mjs` covers `satori.tsx` and nothing else
 
 ---

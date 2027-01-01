@@ -6,6 +6,7 @@ import Layout from "../layouts/Layout.astro";
 import bridge from "@assets/vibes/bridge.png";
 import dapple from "@assets/vibes/dapple.jpg";
 import mines from "@assets/vibes/mines.png";
+import morse from "@assets/vibes/morse.png";
 
 interface Vibe {
   title: string;
@@ -39,6 +40,12 @@ const vibes: Vibe[] = [
     description: "Learn common patterns and practice them",
     path: "/mines",
     image: mines,
+  },
+  {
+    title: "Morse code",
+    description: "Learn letters and numbers with flash cards",
+    path: "/morse",
+    image: morse,
   },
 ];
 ---
