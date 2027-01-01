@@ -53,12 +53,12 @@ const Slider: Component<{
 }> = (props) => (
   <div>
     <div class="flex items-baseline justify-between gap-2">
-      <label for={props.id} class="text-stone-600">
+      <label for={props.id} class="text-neutral-600">
         {props.label}
       </label>
       <output
         for={props.id}
-        class="whitespace-nowrap text-stone-900 tabular-nums"
+        class="whitespace-nowrap text-neutral-900 tabular-nums"
       >
         {props.text}
       </output>
@@ -72,7 +72,7 @@ const Slider: Component<{
       value={props.value}
       aria-valuetext={props.text}
       onInput={(event) => props.onInput(event.currentTarget.valueAsNumber)}
-      class="block h-7 w-full cursor-pointer accent-stone-900"
+      class="block h-7 w-full cursor-pointer accent-neutral-900"
     />
   </div>
 );
@@ -260,17 +260,17 @@ const Dapple: Component = () => {
         <section
           aria-label="Controls"
           class={clsx(
-            "pointer-events-auto border border-stone-300 bg-stone-50/95 text-sm",
+            "pointer-events-auto border border-neutral-300 bg-neutral-50/95 text-sm",
             !open() && "ml-auto w-fit",
           )}
         >
           <div class={clsx("flex items-start gap-3", open() && "px-4 pt-3")}>
             <Show when={open()}>
               <div class="flex-1">
-                <h1 class="font-serif text-xl leading-tight text-stone-900">
+                <h1 class="font-serif text-xl leading-tight text-neutral-900">
                   Dapple
                 </h1>
-                <p class="mt-1 text-stone-600">
+                <p class="mt-1 text-neutral-600">
                   Each spot of light is an image of the sun. Drag the shadows to
                   move the sun. Scroll or pinch to zoom.
                 </p>
@@ -280,7 +280,7 @@ const Dapple: Component = () => {
                       <a
                         href={`#${preset.id}`}
                         onClick={() => setScene(adjust(preset.scene))}
-                        class="border border-stone-400 px-3 py-1.5 text-stone-900 hover:border-stone-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900"
+                        class="border border-neutral-400 px-3 py-1.5 text-neutral-900 hover:border-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
                       >
                         {preset.label}
                       </a>
@@ -295,8 +295,8 @@ const Dapple: Component = () => {
               aria-controls="dapple-controls"
               onClick={() => setOpen(!open())}
               class={clsx(
-                "cursor-pointer text-stone-700 underline-offset-2 hover:underline",
-                "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900",
+                "cursor-pointer text-neutral-700 underline-offset-2 hover:underline",
+                "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900",
                 open() ? "-my-2 -mr-2 p-2" : "px-4 py-3",
               )}
             >
@@ -397,9 +397,9 @@ const Dapple: Component = () => {
                 onInput={(length) => set({ leafSize: length / LEAF_LENGTH })}
               />
             </div>
-            <p class="mt-2 hidden text-stone-600 sm:block">
+            <p class="mt-2 hidden text-neutral-600 sm:block">
               A small gap in the middle of this canopy throws a spot of{" "}
-              <span class="text-stone-900 tabular-nums">{spot()}</span>.
+              <span class="text-neutral-900 tabular-nums">{spot()}</span>.
             </p>
           </div>
         </section>

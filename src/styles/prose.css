@@ -5,6 +5,8 @@
 }
 
 .prose {
+  @apply prose-neutral;
+
   p {
     line-height: var(--prose-paragraph-line-height);
     margin: 0;

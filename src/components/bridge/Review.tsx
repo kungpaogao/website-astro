@@ -36,7 +36,7 @@ const Section: Component<{ title?: string; children: JSX.Element }> = (
 ) => (
   <section>
     <Show when={props.title}>
-      <h2 class="mb-1 font-serif text-2xl leading-tight font-medium text-stone-900">
+      <h2 class="mb-1 font-serif text-2xl leading-tight font-medium text-neutral-900">
         {props.title}
       </h2>
     </Show>
@@ -50,7 +50,7 @@ const DoubleDummyTable: Component<{ analysis: BoardAnalysis }> = (props) => (
         across the page and leave the strains stranded from their declarer. */}
     <table class="w-full max-w-md min-w-[18rem] text-center text-sm">
       <thead>
-        <tr class="text-xs text-stone-500">
+        <tr class="text-xs text-neutral-500">
           <th class="text-left font-medium">Declarer</th>
           <For each={BIDDING_ORDER}>
             {(strain) => (
@@ -65,7 +65,7 @@ const DoubleDummyTable: Component<{ analysis: BoardAnalysis }> = (props) => (
         <For each={SEATS}>
           {(seat) => (
             <tr class="border-t border-stone-100">
-              <td class="py-1 text-left text-stone-600">{SEAT_NAMES[seat]}</td>
+              <td class="py-1 text-left text-neutral-600">{SEAT_NAMES[seat]}</td>
               <For each={BIDDING_ORDER}>
                 {(strain) => {
                   const tricks = () => props.analysis.table[strain][seat];
@@ -74,10 +74,10 @@ const DoubleDummyTable: Component<{ analysis: BoardAnalysis }> = (props) => (
                       class={clsx(
                         "py-1 tabular-nums",
                         tricks() >= 10
-                          ? "font-semibold text-stone-900"
+                          ? "font-semibold text-neutral-900"
                           : tricks() >= 7
-                            ? "text-stone-700"
-                            : "text-stone-300",
+                            ? "text-neutral-700"
+                            : "text-neutral-300",
                       )}
                     >
                       {tricks()}
@@ -98,7 +98,7 @@ const AllHands: Component<{ hands: Hands }> = (props) => (
     <For each={SEATS}>
       {(seat) => (
         <div>
-          <div class="mb-1 text-xs font-medium tracking-wider text-stone-500 uppercase">
+          <div class="mb-1 text-xs font-medium tracking-wider text-neutral-500 uppercase">
             {SEAT_NAMES[seat]}
           </div>
           <HandText cards={props.hands[seat]} />
@@ -154,12 +154,12 @@ export const Review: Component<{
   return (
     <div class="flex flex-col gap-6">
       <Show when={props.origin === "link"}>
-        <p class="text-sm text-stone-600">This board came from a link.</p>
+        <p class="text-sm text-neutral-600">This board came from a link.</p>
       </Show>
 
       <Section title="Result">
-        <p class="text-stone-700">{props.analysis.headline}</p>
-        <div class="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm text-stone-600">
+        <p class="text-neutral-700">{props.analysis.headline}</p>
+        <div class="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm text-neutral-600">
           <span>
             Your score:{" "}
             <strong
@@ -174,7 +174,7 @@ export const Review: Component<{
           </span>
           <span>
             Par:{" "}
-            <strong class="text-stone-900 tabular-nums">
+            <strong class="text-neutral-900 tabular-nums">
               {props.analysis.parScore >= 0 ? "+" : ""}
               {props.analysis.parScore}
             </strong>
@@ -203,7 +203,7 @@ export const Review: Component<{
         </div>
 
         <Show when={props.analysis.par.contracts.length > 0}>
-          <p class="mt-2 text-sm text-stone-600">
+          <p class="mt-2 text-sm text-neutral-600">
             Par is the result with perfect play by both sides:{" "}
             {props.analysis.par.contracts.map(parContractText).join(" or ")}.
           </p>
@@ -215,14 +215,14 @@ export const Review: Component<{
           <AuctionTable auction={props.record.auction} />
         </div>
 
-        <p class="text-stone-700">{bidding().summary}</p>
+        <p class="text-neutral-700">{bidding().summary}</p>
 
         <ul class="mt-3 flex flex-col gap-3">
           <For each={bidding().notes}>
             {(note) => (
               <li class="text-sm">
                 <div class="flex items-baseline gap-2">
-                  <span class="font-medium text-stone-900">
+                  <span class="font-medium text-neutral-900">
                     {describeCall(note.call)}
                   </span>
                   <Show
@@ -236,7 +236,7 @@ export const Review: Component<{
                     </span>
                   </Show>
                 </div>
-                <p class="mt-0.5 text-stone-600">{note.reason}</p>
+                <p class="mt-0.5 text-neutral-600">{note.reason}</p>
               </li>
             )}
           </For>
@@ -244,14 +244,14 @@ export const Review: Component<{
       </Section>
 
       <Section title="The play">
-        <p class="text-stone-700">{play().summary}</p>
+        <p class="text-neutral-700">{play().summary}</p>
         <Show when={play().notes.length > 0}>
           <ul class="mt-3 flex flex-col gap-3">
             <For each={play().notes}>
               {(note) => (
                 <li class="text-sm">
                   <div class="flex items-baseline gap-2">
-                    <span class="text-xs tracking-wide text-stone-500 uppercase">
+                    <span class="text-xs tracking-wide text-neutral-500 uppercase">
                       Trick {note.trick}
                     </span>
                     <span
@@ -263,17 +263,17 @@ export const Review: Component<{
                       {cardName(note.card)}
                     </span>
                     <Show when={isFromDummy(note)}>
-                      <span class="text-xs text-stone-500">from dummy</span>
+                      <span class="text-xs text-neutral-500">from dummy</span>
                     </Show>
                     <span class="text-xs text-amber-700">
                       −{note.tricksLost} trick{note.tricksLost === 1 ? "" : "s"}
                     </span>
-                    <span class="text-xs text-stone-500">
+                    <span class="text-xs text-neutral-500">
                       better: {note.best.map(cardName).join(", ")}
                     </span>
                   </div>
                   <Show when={note.advice}>
-                    <p class="mt-0.5 text-stone-600">{note.advice}</p>
+                    <p class="mt-0.5 text-neutral-600">{note.advice}</p>
                   </Show>
                 </li>
               )}
@@ -317,12 +317,12 @@ export const Review: Component<{
                 value={url()}
                 aria-label="Link to this board"
                 onFocus={(event) => event.currentTarget.select()}
-                class="min-w-0 flex-1 border border-stone-300 bg-stone-50 px-3 py-2 font-mono text-xs text-stone-700"
+                class="min-w-0 flex-1 border border-neutral-300 bg-neutral-50 px-3 py-2 font-mono text-xs text-neutral-700"
               />
               <button
                 type="button"
                 onClick={() => void copyLink(url())}
-                class="border border-stone-300 bg-white px-4 py-2 text-sm text-stone-700 transition hover:border-stone-800"
+                class="border border-neutral-300 bg-white px-4 py-2 text-sm text-neutral-700 transition hover:border-neutral-800"
               >
                 {copyState() === "copied"
                   ? "Copied"
@@ -350,7 +350,7 @@ export const Review: Component<{
         <button
           type="button"
           onClick={props.onNextBoard}
-          class="bg-stone-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-stone-700"
+          class="bg-neutral-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-neutral-700"
         >
           {props.origin === "dealt" ? "Next board" : "Play a board"}
         </button>

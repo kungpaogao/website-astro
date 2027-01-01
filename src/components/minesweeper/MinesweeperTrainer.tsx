@@ -362,7 +362,7 @@ const MinesweeperTrainer: Component = () => {
       >
         <h2
           id="patterns-heading"
-          class="font-serif text-2xl leading-tight text-stone-900"
+          class="font-serif text-2xl leading-tight text-neutral-900"
         >
           Patterns
         </h2>

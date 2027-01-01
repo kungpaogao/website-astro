@@ -28,13 +28,13 @@ export const HistoryTable: Component<{
     <>
       <div class="overflow-x-auto">
         <table class="w-full min-w-[18rem] text-left text-sm">
-          <caption class="mb-2 text-left text-xs text-stone-500">
+          <caption class="mb-2 text-left text-xs text-neutral-500">
             {props.entries.length} boards, total{" "}
             <span class="tabular-nums">{signed(total())}</span>. Saved in this
             browser only.
           </caption>
           <thead>
-            <tr class="text-xs tracking-wide text-stone-500 uppercase">
+            <tr class="text-xs tracking-wide text-neutral-500 uppercase">
               <th class="pb-1 font-medium">Board</th>
               <th class="pb-1 font-medium">Contract</th>
               <th class="pb-1 text-right font-medium">Score</th>
@@ -47,7 +47,7 @@ export const HistoryTable: Component<{
                 const current = () => entry.code === props.currentCode;
                 return (
                   <tr class="border-t border-stone-100">
-                    <td class="py-1 text-stone-500 tabular-nums">
+                    <td class="py-1 text-neutral-500 tabular-nums">
                       {entry.boardNumber}
                     </td>
                     {/*
@@ -55,13 +55,13 @@ export const HistoryTable: Component<{
                       it is the wider target, and it reads as a board rather than
                       as a digit when a screen reader lists the links.
                     */}
-                    <td class="py-1 text-stone-700">
+                    <td class="py-1 text-neutral-700">
                       <Show
                         when={!current()}
                         fallback={
                           <>
                             {entry.contract}
-                            <span class="ml-2 text-xs text-stone-400">
+                            <span class="ml-2 text-xs text-neutral-400">
                               this board
                             </span>
                           </>
@@ -83,7 +83,7 @@ export const HistoryTable: Component<{
                             event.preventDefault();
                             props.onOpen(entry.code);
                           }}
-                          class="text-stone-900 underline decoration-stone-300 underline-offset-2 hover:decoration-stone-800"
+                          class="text-neutral-900 underline decoration-neutral-300 underline-offset-2 hover:decoration-neutral-800"
                         >
                           {entry.contract}
                         </a>
@@ -99,7 +99,7 @@ export const HistoryTable: Component<{
                     </td>
                     {/* The clock is the first thing to go when the table has
                         to fit a phone; the rows are in order anyway. */}
-                    <td class="py-1 text-right text-xs whitespace-nowrap text-stone-500">
+                    <td class="py-1 text-right text-xs whitespace-nowrap text-neutral-500">
                       <span class="sm:hidden">
                         {format(new Date(entry.playedAt), "d MMM")}
                       </span>
@@ -118,7 +118,7 @@ export const HistoryTable: Component<{
       <button
         type="button"
         onClick={props.onClear}
-        class="mt-3 self-start border border-stone-300 bg-white px-3 py-1.5 text-sm text-stone-700 transition hover:border-stone-800"
+        class="mt-3 self-start border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-700 transition hover:border-neutral-800"
       >
         Clear history
       </button>

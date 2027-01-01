@@ -5,16 +5,16 @@ import type { HintStage, MessageTone } from "./attempt";
 import { ClearCheckIcon, PlayerFlagIcon } from "./Board";
 
 export const buttonBase =
-  "min-h-10 cursor-pointer border px-3 text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900 disabled:cursor-default";
+  "min-h-10 cursor-pointer border px-3 text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 disabled:cursor-default";
 
 export const secondaryButton = clsx(
   buttonBase,
-  "border-stone-300 bg-white text-stone-800 hover:border-stone-800 hover:bg-stone-50 disabled:border-stone-200 disabled:bg-stone-100 disabled:text-stone-400",
+  "border-neutral-300 bg-white text-neutral-800 hover:border-neutral-800 hover:bg-neutral-50 disabled:border-neutral-200 disabled:bg-stone-100 disabled:text-neutral-400",
 );
 
 export const primaryButton = clsx(
   buttonBase,
-  "border-stone-900 bg-stone-900 text-white hover:bg-stone-800 disabled:border-stone-300 disabled:bg-stone-300 disabled:text-stone-500",
+  "border-neutral-900 bg-neutral-900 text-white hover:bg-neutral-800 disabled:border-neutral-300 disabled:bg-neutral-300 disabled:text-neutral-500",
 );
 
 export function hintLabel(stage: HintStage): string {
@@ -31,7 +31,7 @@ export const ToolSwitch: Component<{
   <div
     role="group"
     aria-label={props.label}
-    class="inline-flex self-start border border-stone-300 bg-white"
+    class="inline-flex self-start border border-neutral-300 bg-white"
   >
     <button
       type="button"
@@ -39,10 +39,10 @@ export const ToolSwitch: Component<{
       onClick={() => props.onChange("safe")}
       class={clsx(
         "inline-flex min-h-10 cursor-pointer items-center gap-1.5 px-3 text-sm font-medium transition-colors motion-reduce:transition-none",
-        "focus-visible:relative focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900",
+        "focus-visible:relative focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900",
         props.value === "safe"
-          ? "bg-stone-900 text-white"
-          : "bg-white text-stone-700 hover:bg-stone-50",
+          ? "bg-neutral-900 text-white"
+          : "bg-white text-neutral-700 hover:bg-neutral-50",
       )}
     >
       <ClearCheckIcon
@@ -55,11 +55,11 @@ export const ToolSwitch: Component<{
       aria-pressed={props.value === "mine"}
       onClick={() => props.onChange("mine")}
       class={clsx(
-        "inline-flex min-h-10 cursor-pointer items-center gap-1.5 border-l border-stone-300 px-3 text-sm font-medium transition-colors motion-reduce:transition-none",
-        "focus-visible:relative focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900",
+        "inline-flex min-h-10 cursor-pointer items-center gap-1.5 border-l border-neutral-300 px-3 text-sm font-medium transition-colors motion-reduce:transition-none",
+        "focus-visible:relative focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900",
         props.value === "mine"
-          ? "bg-stone-900 text-white"
-          : "bg-white text-stone-700 hover:bg-stone-50",
+          ? "bg-neutral-900 text-white"
+          : "bg-white text-neutral-700 hover:bg-neutral-50",
       )}
     >
       <PlayerFlagIcon inverted={props.value === "mine"} />
@@ -78,9 +78,9 @@ export const FeedbackBar: Component<{
     class={clsx(
       "min-h-[3.75rem] text-sm leading-snug sm:min-h-[2.75rem]",
       props.tone === "error" && "text-red-800",
-      props.tone === "hint" && "text-stone-800",
+      props.tone === "hint" && "text-neutral-800",
       props.tone === "done" && "font-medium text-green-800",
-      props.tone === "neutral" && "text-stone-600",
+      props.tone === "neutral" && "text-neutral-600",
       props.class,
     )}
   >

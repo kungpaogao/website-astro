@@ -29,14 +29,14 @@ import {
 
 /** Hearts and diamonds are red; the other two follow the page's ink color. */
 export function suitColor(suit: number): string {
-  return suit === 1 || suit === 2 ? "text-red-700" : "text-stone-900";
+  return suit === 1 || suit === 2 ? "text-red-700" : "text-neutral-900";
 }
 
 /**
  * The same two colors, muted for cards you cannot play.
  */
 function mutedSuitColor(suit: number): string {
-  return suit === 1 || suit === 2 ? "text-red-400" : "text-stone-500";
+  return suit === 1 || suit === 2 ? "text-red-400" : "text-neutral-500";
 }
 
 export const CardFace: Component<{
@@ -66,12 +66,12 @@ export const CardFace: Component<{
           : "h-16 w-11 px-1 pt-1 text-sm sm:h-22 sm:w-16 sm:px-1.5 sm:pt-1.5",
         props.dimmed ? mutedSuitColor(suit()) : suitColor(suit()),
         props.playable
-          ? "cursor-pointer border-stone-300 hover:z-10 hover:-translate-y-2 hover:shadow-lg focus-visible:z-10 focus-visible:-translate-y-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-800"
-          : "cursor-default border-stone-200",
+          ? "cursor-pointer border-neutral-300 hover:z-10 hover:-translate-y-2 hover:shadow-lg focus-visible:z-10 focus-visible:-translate-y-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-800"
+          : "cursor-default border-neutral-200",
         // Recede unplayable cards with color rather than a filter, so the felt
         // never shows through and red suits stay red.
-        props.dimmed && "border-stone-300 bg-stone-100",
-        props.selected && "z-10 -translate-y-3 shadow-xl ring-2 ring-stone-900",
+        props.dimmed && "border-neutral-300 bg-stone-100",
+        props.selected && "z-10 -translate-y-3 shadow-xl ring-2 ring-neutral-900",
       )}
     >
       {/* The index sits in the corner so a fanned hand stays readable. */}
@@ -97,7 +97,7 @@ export const CardBack: Component<{ compact?: boolean }> = (props) => (
   <div
     aria-hidden="true"
     class={clsx(
-      "rounded-sm border border-stone-400 bg-stone-300 shadow-sm",
+      "rounded-sm border border-neutral-400 bg-neutral-300 shadow-sm",
       props.compact ? "h-10 w-7" : "h-16 w-11 sm:h-20 sm:w-14",
     )}
     style={{
@@ -161,7 +161,7 @@ export const HandText: Component<{ cards: readonly Card[] }> = (props) => (
       {(suit) => (
         <div class={clsx("flex gap-1", suitColor(suit))}>
           <span aria-hidden="true">{SUIT_SYMBOLS[suit]}</span>
-          <span class="text-stone-800">
+          <span class="text-neutral-800">
             {bySuit(props.cards)[suit].map(rankLetter).join("") || "—"}
           </span>
         </div>
@@ -242,14 +242,14 @@ export const AuctionTable: Component<{
   return (
     <table class="w-full table-fixed text-center text-sm">
       <thead>
-        <tr class="text-xs tracking-wide text-stone-500 uppercase">
+        <tr class="text-xs tracking-wide text-neutral-500 uppercase">
           <For each={SEATS}>
             {(seat) => (
               <th
                 class={clsx(
                   "pb-1 font-medium",
                   props.highlightSeat === seat &&
-                    "text-stone-900 underline decoration-2",
+                    "text-neutral-900 underline decoration-2",
                 )}
               >
                 {SEAT_NAMES[seat]}
@@ -273,7 +273,7 @@ export const AuctionTable: Component<{
                     <td class="py-0.5">
                       <Show
                         when={cell()?.call}
-                        fallback={<span class="text-stone-300">·</span>}
+                        fallback={<span class="text-neutral-300">·</span>}
                       >
                         {(call) => <CallChip call={call()} />}
                       </Show>
@@ -291,7 +291,7 @@ export const AuctionTable: Component<{
 
 export const CallChip: Component<{ call: Call }> = (props) => {
   const strainColor = () =>
-    props.call.kind === "bid" ? suitColor(props.call.strain) : "text-stone-700";
+    props.call.kind === "bid" ? suitColor(props.call.strain) : "text-neutral-700";
   return (
     <span class={clsx("font-medium", strainColor())}>
       {callToString(props.call)}
@@ -328,10 +328,10 @@ export const BiddingBox: Component<{
               class={clsx(
                 "flex-1 border px-3 py-2 text-sm font-medium transition",
                 allowed(call)
-                  ? "border-stone-300 bg-white text-stone-800 hover:border-stone-800 hover:bg-stone-50"
-                  : "border-stone-200 bg-stone-100 text-stone-300",
+                  ? "border-neutral-300 bg-white text-neutral-800 hover:border-neutral-800 hover:bg-neutral-50"
+                  : "border-neutral-200 bg-stone-100 text-neutral-300",
                 armed(call) &&
-                  "border-stone-900 bg-stone-100 ring-2 ring-stone-900",
+                  "border-neutral-900 bg-stone-100 ring-2 ring-neutral-900",
               )}
             >
               {callToString(call)}
@@ -351,14 +351,14 @@ export const BiddingBox: Component<{
               class={clsx(
                 "border py-1.5 text-sm transition",
                 allowed(call)
-                  ? "cursor-pointer border-stone-300 bg-white hover:border-stone-800 hover:bg-stone-50"
-                  : "border-stone-200 bg-stone-100 opacity-40",
+                  ? "cursor-pointer border-neutral-300 bg-white hover:border-neutral-800 hover:bg-neutral-50"
+                  : "border-neutral-200 bg-stone-100 opacity-40",
                 suitColor(call.strain as number),
                 armed(call) &&
-                  "border-stone-900 bg-stone-100 ring-2 ring-stone-900",
+                  "border-neutral-900 bg-stone-100 ring-2 ring-neutral-900",
               )}
             >
-              <span class="text-stone-900">{call.level}</span>
+              <span class="text-neutral-900">{call.level}</span>
               <span aria-hidden="true">
                 {STRAIN_SYMBOLS[call.strain as Strain]}
               </span>
@@ -375,9 +375,9 @@ export const Panel: Component<{
   children: JSX.Element;
   class?: string;
 }> = (props) => (
-  <section class={clsx("border border-stone-200 bg-white/80 p-4", props.class)}>
+  <section class={clsx("border border-neutral-200 bg-white/80 p-4", props.class)}>
     <Show when={props.title}>
-      <h2 class="mb-2 text-xs font-medium tracking-wider text-stone-500 uppercase">
+      <h2 class="mb-2 text-xs font-medium tracking-wider text-neutral-500 uppercase">
         {props.title}
       </h2>
     </Show>

@@ -28,7 +28,7 @@ export interface BoardProps {
 }
 
 /**
- * Classic number order with >= 4.5:1 contrast on stone-50 / amber-50.
+ * Classic number order with >= 4.5:1 contrast on neutral-50 / amber-50.
  * Hex values so the SVG pattern cards can share the same colors.
  */
 export const NUMBER_HEX: Record<number, string> = {
@@ -38,8 +38,8 @@ export const NUMBER_HEX: Record<number, string> = {
   4: "#312e81",
   5: "#7f1d1d",
   6: "#115e59",
-  7: "#1c1917",
-  8: "#44403c",
+  7: "#171717",
+  8: "#404040",
 };
 
 const MAX_COLUMNS = 7;
@@ -56,12 +56,12 @@ export const PlayerFlagIcon: Component<{
   >
     <path
       d="M5.5 3v13.5"
-      stroke={props.inverted ? "#ffffff" : "#1c1917"}
+      stroke={props.inverted ? "#ffffff" : "#171717"}
       stroke-width="1.8"
     />
     <path
       d="M3.5 16.5h7"
-      stroke={props.inverted ? "#ffffff" : "#1c1917"}
+      stroke={props.inverted ? "#ffffff" : "#171717"}
       stroke-width="1.8"
     />
     <path
@@ -75,7 +75,7 @@ const GivenFlagIcon: Component = () => (
   <svg
     viewBox="0 0 20 20"
     aria-hidden="true"
-    class="h-4 w-4 text-stone-600 sm:h-[1.15rem] sm:w-[1.15rem]"
+    class="h-4 w-4 text-neutral-600 sm:h-[1.15rem] sm:w-[1.15rem]"
   >
     <path d="M5.5 3v13.5" stroke="currentColor" stroke-width="1.6" />
     <path d="M3.5 16.5h6" stroke="currentColor" stroke-width="1.6" />
@@ -252,7 +252,7 @@ const Board: Component<BoardProps> = (props) => {
       ref={grid}
       role="grid"
       aria-label={props.label}
-      class="flex w-full flex-col gap-px border border-stone-300 bg-stone-300 select-none"
+      class="flex w-full flex-col gap-px border border-neutral-300 bg-neutral-300 select-none"
       style={{ "max-width": `${maxWidthPx()}px` }}
       onContextMenu={(event) => event.preventDefault()}
     >
@@ -298,7 +298,7 @@ const Board: Component<BoardProps> = (props) => {
                   if (isWrong()) return "bg-red-100";
                   if (isHighlightedTarget()) return "bg-sky-100";
                   if (isHighlightedNumber()) return "bg-amber-100";
-                  return state() === "flag" ? "bg-stone-100" : "bg-stone-50";
+                  return state() === "flag" ? "bg-stone-100" : "bg-neutral-50";
                 };
 
                 const coveredBg = () => {
@@ -306,10 +306,10 @@ const Board: Component<BoardProps> = (props) => {
                   if (isHighlightedTarget()) return "bg-sky-100";
                   if (isHighlightedNumber()) return "bg-amber-100";
                   if (mark() === "mine") return "bg-red-50/75";
-                  if (mark() === "safe") return "bg-stone-50";
-                  if (isUnknowableFade()) return "bg-stone-200/50";
+                  if (mark() === "safe") return "bg-neutral-50";
+                  if (isUnknowableFade()) return "bg-neutral-200/50";
                   if (isChordPressed()) return "bg-stone-100";
-                  return "bg-stone-200";
+                  return "bg-neutral-200";
                 };
 
                 return (
@@ -339,7 +339,7 @@ const Board: Component<BoardProps> = (props) => {
                         }
                         class={clsx(
                           "relative flex aspect-square w-full items-center justify-center text-base font-semibold tabular-nums",
-                          "focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-stone-900",
+                          "focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-900",
                           staticBg(),
                           canChord() || canInspect(cell())
                             ? "cursor-pointer"
@@ -394,19 +394,19 @@ const Board: Component<BoardProps> = (props) => {
                         }
                         class={clsx(
                           "relative flex h-full w-full items-center justify-center",
-                          "focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-stone-900",
+                          "focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-900",
                           coveredBg(),
                           !mark() &&
                             !isUnknowableFade() &&
                             !isChordPressed() &&
                             "shadow-[inset_1.5px_1.5px_0_rgba(255,255,255,0.85),inset_-1.5px_-1.5px_0_rgba(120,113,108,0.3)]",
                           isInteractive() &&
-                            "cursor-pointer hover:bg-stone-100 active:bg-stone-200/80 active:shadow-none",
+                            "cursor-pointer hover:bg-stone-100 active:bg-neutral-200/80 active:shadow-none",
                           !isInteractive() &&
                             (canInspect(cell())
                               ? "cursor-pointer"
                               : "cursor-default"),
-                          isUnknowableFade() && "text-stone-400 opacity-55",
+                          isUnknowableFade() && "text-neutral-400 opacity-55",
                           cellRingClasses(),
                         )}
                       >

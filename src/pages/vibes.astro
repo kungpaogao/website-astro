@@ -54,7 +54,7 @@ const vibes: Vibe[] = [
         <li>
           <a
             href={path}
-            class="flex h-full flex-col border border-stone-200 bg-white transition-colors hover:border-stone-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900 motion-reduce:transition-none"
+            class="flex h-full flex-col border border-neutral-200 bg-white transition-colors hover:border-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 motion-reduce:transition-none"
           >
             {/* The title below names the link, so the picture stays silent. */}
             <Image
@@ -63,13 +63,13 @@ const vibes: Vibe[] = [
               widths={[240, 480, 720]}
               sizes="(min-width: 640px) 210px, 50vw"
               loading="eager"
-              class="aspect-square w-full border-b border-stone-200"
+              class="aspect-square w-full border-b border-neutral-200"
             />
             <div class="p-3">
-              <h2 class="font-serif text-xl font-medium text-stone-900">
+              <h2 class="font-serif text-xl font-medium text-neutral-900">
                 {title}
               </h2>
-              <p class="mt-1 text-sm text-stone-600">{description}</p>
+              <p class="mt-1 text-sm text-neutral-600">{description}</p>
             </div>
           </a>
         </li>

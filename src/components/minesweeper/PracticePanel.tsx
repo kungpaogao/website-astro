@@ -55,19 +55,19 @@ const PracticePanel: Component<{
       id="practice-heading"
       ref={props.headingRef}
       tabIndex={-1}
-      class="font-serif text-2xl leading-tight text-stone-900 outline-none"
+      class="font-serif text-2xl leading-tight text-neutral-900 outline-none"
     >
       Practice
     </h2>
 
     <label class="flex max-w-xs flex-col gap-1">
-      <span class="text-sm font-medium text-stone-900">Pattern</span>
+      <span class="text-sm font-medium text-neutral-900">Pattern</span>
       <select
         value={props.choice}
         onChange={(event) =>
           props.onChoice(event.currentTarget.value as PracticeChoice)
         }
-        class="min-h-10 border border-stone-300 bg-white px-3 text-base text-stone-800 transition-colors hover:border-stone-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900 motion-reduce:transition-none sm:text-sm"
+        class="min-h-10 border border-neutral-300 bg-white px-3 text-base text-neutral-800 transition-colors hover:border-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 motion-reduce:transition-none sm:text-sm"
       >
         <option value="mixed">Mixed</option>
         <For each={LESSONS}>
@@ -76,7 +76,7 @@ const PracticePanel: Component<{
       </select>
     </label>
 
-    <div class="flex flex-col gap-4 border border-stone-200 bg-white/80 p-3 sm:p-4">
+    <div class="flex flex-col gap-4 border border-neutral-200 bg-white/80 p-3 sm:p-4">
       <ToolSwitch
         value={props.tool}
         onChange={props.onTool}
@@ -130,19 +130,19 @@ const PracticePanel: Component<{
       </div>
 
       <Show when={props.attempt.solved()}>
-        <div class="flex flex-col gap-2 border-t border-stone-200 pt-3">
+        <div class="flex flex-col gap-2 border-t border-neutral-200 pt-3">
           <Show when={props.choice === "mixed"}>
-            <p class="text-sm font-medium text-stone-900">
+            <p class="text-sm font-medium text-neutral-900">
               Pattern: {lessonTitle(props.puzzle.pattern)}
             </p>
           </Show>
           <Show when={props.reasoning.length > 0}>
-            <p class="text-xs font-medium tracking-wider text-stone-500 uppercase">
+            <p class="text-xs font-medium tracking-wider text-neutral-500 uppercase">
               Reasoning
             </p>
             <ol
               ref={props.reasoningRef}
-              class="flex list-none flex-col gap-1 text-sm text-stone-700"
+              class="flex list-none flex-col gap-1 text-sm text-neutral-700"
               role="list"
               onMouseLeave={() => props.onHoverStep(undefined)}
             >
@@ -158,8 +158,8 @@ const PracticePanel: Component<{
                     onClick={() => props.onSelectStep(index())}
                     class={clsx(
                       "flex cursor-default scroll-mt-20 scroll-mb-4 gap-2 px-2 py-1.5 leading-snug",
-                      "focus-visible:outline-2 focus-visible:outline-stone-900",
-                      props.activeStep === index() && "bg-stone-200",
+                      "focus-visible:outline-2 focus-visible:outline-neutral-900",
+                      props.activeStep === index() && "bg-neutral-200",
                     )}
                   >
                     <span class="shrink-0 tabular-nums" aria-hidden="true">
