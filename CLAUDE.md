@@ -294,6 +294,8 @@ logic that lessons and practice share.
 
 **Background:** `bg-stone-100` (default body background)
 
+**Grays:** Use `neutral` or black at lower opacity (`text-black/60`) for text, borders and fills. Do not use `gray` or `slate` (blue tint) or `stone` (too warm), except for the `stone-100` background. `prose.css` applies `prose-neutral` to every `.prose`. List bullets use black at 60% opacity. Checkboxes keep the browser default.
+
 **Notion Block Colors:**
 `parseColor()` in `src/lib/notion-parse.ts` converts them to Tailwind classes. Text uses the `-500` shade and backgrounds use `-200` (`!text-orange-500`, `!bg-orange-200`). Notion's brown maps to `stone`. The `!` makes them win over prose styles.
 

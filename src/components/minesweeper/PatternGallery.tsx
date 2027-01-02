@@ -12,10 +12,10 @@ const PatternGallery: Component<{
         <a
           href={`#${lesson.id}`}
           ref={(el) => props.cardRef(lesson.id, el)}
-          class="flex min-w-0 flex-col border border-stone-200 bg-white transition-colors hover:border-stone-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900 motion-reduce:transition-none"
+          class="flex min-w-0 flex-col border border-neutral-200 bg-white transition-colors hover:border-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 motion-reduce:transition-none"
         >
           <PatternPreview lesson={lesson} />
-          <span class="border-t border-stone-200 px-1.5 py-2 text-center text-sm font-medium break-words text-stone-900">
+          <span class="border-t border-neutral-200 px-1.5 py-2 text-center text-sm font-medium break-words text-neutral-900">
             {lesson.title}
           </span>
         </a>

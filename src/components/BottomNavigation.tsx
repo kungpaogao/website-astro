@@ -14,7 +14,7 @@ const BottomNavigation: Component<BottomNavigationProps> = (props) => {
       class={clsx(
         "flex w-full justify-evenly",
         "md:mx-auto md:mb-5 md:max-w-prose md:rounded-lg md:border md:shadow-md",
-        "border-t border-gray-300/50",
+        "border-t border-black/10",
         // "border border-red-500",
         props.className
       )}
@@ -46,7 +46,7 @@ const NavigationItem: Component<NavigationItemProps> = (props) => {
       class={clsx(
         "my-1 px-3 py-2",
         "rounded-md transition-all",
-        " hover:bg-gray-200/25 hover:backdrop-blur",
+        " hover:bg-black/5 hover:backdrop-blur",
         "hover:-translate-y-2 hover:scale-125"
         // "border border-red-500"
       )}

@@ -13,7 +13,7 @@ export function parseColor(color: ApiColor, text: string): string {
   let className = "";
   switch (color) {
     case "gray":
-      className = "!text-gray-500";
+      className = "!text-neutral-500";
       break;
     case "brown":
       className = "!text-stone-500";
@@ -40,7 +40,7 @@ export function parseColor(color: ApiColor, text: string): string {
       className = "!text-red-500";
       break;
     case "gray_background":
-      className = "!bg-gray-200";
+      className = "!bg-neutral-200";
       break;
     case "brown_background":
       className = "!bg-stone-200";

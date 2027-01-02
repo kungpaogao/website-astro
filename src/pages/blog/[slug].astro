@@ -30,7 +30,7 @@ const { Content } = await render(post);
 <Layout {...post.data as any} className="prose mx-auto break-words">
   <h1>{post.data.title}</h1>
   <h2
-    class="mb-8! mt-0! text-lg! font-semibold! text-gray-400 leading-none font-sans!"
+    class="mb-8! mt-0! text-lg! font-semibold! text-black/60 leading-none font-sans!"
   >
     {
       format(
@@ -40,9 +40,9 @@ const { Content } = await render(post);
     }
   </h2>
   <Content />
-  <hr class="border border-gray-300 mt-8" />
-  <p class="text-gray-400 mt-4">Thanks for reading :)</p>
-  <p class="text-gray-400">
+  <hr class="border border-black/15 mt-8" />
+  <p class="text-black/60 mt-4">Thanks for reading :)</p>
+  <p class="text-black/60">
     Last updated {format(post.data.lastEditedTime, "MMMM dd, yyyy")}
   </p>
 </Layout>

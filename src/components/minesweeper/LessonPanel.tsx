@@ -21,11 +21,11 @@ const LessonPanel: Component<{
   onBack: (event: MouseEvent) => void;
   onPractice: () => void;
 }> = (props) => (
-  <div class="flex flex-col gap-4 border border-stone-200 bg-white/80 p-3 sm:p-4">
+  <div class="flex flex-col gap-4 border border-neutral-200 bg-white/80 p-3 sm:p-4">
     <a
       href={window.location.pathname}
       onClick={props.onBack}
-      class="self-start text-sm text-stone-700 underline decoration-stone-300 underline-offset-2 hover:text-stone-900 hover:decoration-stone-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900"
+      class="self-start text-sm text-neutral-700 underline decoration-neutral-300 underline-offset-2 hover:text-neutral-900 hover:decoration-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
     >
       All patterns
     </a>
@@ -34,12 +34,12 @@ const LessonPanel: Component<{
       <h3
         ref={props.headingRef}
         tabIndex={-1}
-        class="font-serif text-xl leading-snug text-stone-900 outline-none"
+        class="font-serif text-xl leading-snug text-neutral-900 outline-none"
       >
         {props.lesson.title}
       </h3>
-      <p class="text-sm font-medium text-stone-900">{props.lesson.rule}</p>
-      <p class="text-sm leading-relaxed text-stone-600">{props.lesson.why}</p>
+      <p class="text-sm font-medium text-neutral-900">{props.lesson.rule}</p>
+      <p class="text-sm leading-relaxed text-neutral-600">{props.lesson.why}</p>
     </div>
 
     <ToolSwitch

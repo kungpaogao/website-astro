@@ -12,8 +12,8 @@ export interface OgImageContent {
 
 const BLACK = "#000000";
 const STONE_100 = "#f5f5f4";
-const STONE_600 = "#57534e";
-const STONE_900 = "#1c1917";
+const NEUTRAL_600 = "#525252";
+const NEUTRAL_900 = "#171717";
 
 const PADDING = 56;
 const BANNER_HEIGHT = 104;
@@ -102,7 +102,7 @@ function card({ title, description }: OgImageContent): Node {
               fontFamily: "Newsreader",
               fontSize: titleFontSize(heading),
               lineHeight: 1.3,
-              color: STONE_900,
+              color: NEUTRAL_900,
             },
             heading,
           ),
@@ -114,7 +114,7 @@ function card({ title, description }: OgImageContent): Node {
                     marginTop: 24,
                     fontSize: 32,
                     lineHeight: 1.5,
-                    color: STONE_600,
+                    color: NEUTRAL_600,
                   },
                   standfirst,
                 ),

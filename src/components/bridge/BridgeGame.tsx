@@ -690,26 +690,26 @@ const BridgeGame: Component = () => {
         )}
       </Show>
 
-      <div class="flex flex-wrap items-center gap-x-6 gap-y-2 border-y border-stone-200 py-2 text-sm">
-        <span class="text-stone-500">
-          Board <strong class="text-stone-900">{boardNumber()}</strong>
+      <div class="flex flex-wrap items-center gap-x-6 gap-y-2 border-y border-neutral-200 py-2 text-sm">
+        <span class="text-neutral-500">
+          Board <strong class="text-neutral-900">{boardNumber()}</strong>
         </span>
         <Show when={board()}>
           {(current) => (
             <>
-              <span class="text-stone-500">
+              <span class="text-neutral-500">
                 Dealer{" "}
-                <strong class="text-stone-900">
+                <strong class="text-neutral-900">
                   {SEAT_NAMES[current().dealer]}
                 </strong>
               </span>
-              <span class="text-stone-500">
+              <span class="text-neutral-500">
                 Vulnerable{" "}
                 <strong
                   class={clsx(
                     isVulnerable(HUMAN, current().vulnerability)
                       ? "text-red-700"
-                      : "text-stone-900",
+                      : "text-neutral-900",
                   )}
                 >
                   {VULNERABILITY_NAMES[current().vulnerability]}
@@ -720,10 +720,10 @@ const BridgeGame: Component = () => {
         </Show>
         <Show when={contract()}>
           {(current) => (
-            <span class="text-stone-500">
+            <span class="text-neutral-500">
               Contract{" "}
               <strong
-                class={clsx("text-stone-900", suitColor(current().strain))}
+                class={clsx("text-neutral-900", suitColor(current().strain))}
               >
                 {contractToString(current())}
               </strong>{" "}
@@ -732,12 +732,12 @@ const BridgeGame: Component = () => {
           )}
         </Show>
         <Show when={phase() === "play"}>
-          <span class="text-stone-500 tabular-nums">
-            Tricks won <strong class="text-stone-900">{ourTricks()}</strong>,
-            lost <strong class="text-stone-900">{theirTricks()}</strong>
+          <span class="text-neutral-500 tabular-nums">
+            Tricks won <strong class="text-neutral-900">{ourTricks()}</strong>,
+            lost <strong class="text-neutral-900">{theirTricks()}</strong>
           </span>
         </Show>
-        <span class="ml-auto text-stone-500 italic">
+        <span class="ml-auto text-neutral-500 italic">
           {confirmPrompt() ?? status()}
         </span>
       </div>
@@ -846,7 +846,7 @@ const BridgeGame: Component = () => {
           <button
             type="button"
             onClick={() => void startBoard(boardNumber() + 1)}
-            class="border border-stone-300 bg-white px-3 py-1.5 text-sm text-stone-700 transition hover:border-stone-800"
+            class="border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-700 transition hover:border-neutral-800"
           >
             Skip this board
           </button>

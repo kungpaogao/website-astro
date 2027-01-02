@@ -50,7 +50,7 @@ const PatternPreview: Component<{ lesson: Lesson }> = (props) => {
         y={boardOffset(position().height) - GAP}
         width={boardSize(position().width) + GAP * 2}
         height={boardSize(position().height) + GAP * 2}
-        fill="#d6d3d1"
+        fill="#d4d4d4"
       />
       <For each={position().cells}>
         {(state, index) => {
@@ -65,9 +65,9 @@ const PatternPreview: Component<{ lesson: Lesson }> = (props) => {
           const fill = () => {
             if (state === "flag") return "#f5f5f4";
             if (isMine()) return "#fef2f2";
-            if (isSafe()) return "#fafaf9";
-            if (isCoveredPlain()) return "#e7e5e4";
-            return "#fafaf9";
+            if (isSafe()) return "#fafafa";
+            if (isCoveredPlain()) return "#e5e5e5";
+            return "#fafafa";
           };
 
           return (
@@ -103,7 +103,7 @@ const PatternPreview: Component<{ lesson: Lesson }> = (props) => {
               <Show when={state === "flag"}>
                 <g
                   fill="none"
-                  stroke="#57534e"
+                  stroke="#525252"
                   stroke-width="1.6"
                   stroke-linejoin="round"
                 >
@@ -116,13 +116,13 @@ const PatternPreview: Component<{ lesson: Lesson }> = (props) => {
                 <g>
                   <path
                     d="M5.5 3v13.5"
-                    stroke="#1c1917"
+                    stroke="#171717"
                     stroke-width="1.8"
                     fill="none"
                   />
                   <path
                     d="M3.5 16.5h7"
-                    stroke="#1c1917"
+                    stroke="#171717"
                     stroke-width="1.8"
                     fill="none"
                   />

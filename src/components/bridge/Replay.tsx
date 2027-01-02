@@ -38,7 +38,7 @@ import { CardFace, HandText, suitColor } from "./parts";
 const STEP_MS = 900;
 
 const controlClass =
-  "border border-stone-300 bg-white px-3 py-1.5 text-sm text-stone-700 transition enabled:hover:border-stone-800 disabled:text-stone-300";
+  "border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-700 transition enabled:hover:border-neutral-800 disabled:text-neutral-300";
 
 /** The cards on the table, arranged around the compass. */
 const TrickCross: Component<{
@@ -65,7 +65,7 @@ const TrickCross: Component<{
               props.winner === seat && "ring-2 ring-amber-400",
               props.latest === card() &&
                 props.winner !== seat &&
-                "ring-2 ring-stone-400",
+                "ring-2 ring-neutral-400",
             )}
           >
             <CardFace card={card()} compact />
@@ -172,7 +172,7 @@ export const Replay: Component<{
 
   const SeatHand: Component<{ seat: Seat }> = (seatProps) => (
     <div class="w-24 sm:w-28">
-      <div class="mb-1 text-xs font-medium tracking-wider text-stone-500 uppercase">
+      <div class="mb-1 text-xs font-medium tracking-wider text-neutral-500 uppercase">
         {seatLabel(seatProps.seat)}
       </div>
       <HandText cards={state().hands[seatProps.seat]} />
@@ -193,7 +193,7 @@ export const Replay: Component<{
         event.preventDefault();
         setRunning(false);
       }}
-      class="flex flex-col gap-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-stone-800"
+      class="flex flex-col gap-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-neutral-800"
     >
       {/* Cells are placed by hand: auto-flow would put West beside North. */}
       <div class="overflow-x-auto">
@@ -221,7 +221,7 @@ export const Replay: Component<{
         </div>
       </div>
 
-      <p class="text-sm text-stone-600">
+      <p class="text-sm text-neutral-600">
         <span class="tabular-nums">
           Trick {trickNumber()} of 13 · card {ply()} of {last()}
         </span>{" "}
@@ -304,7 +304,7 @@ export const Replay: Component<{
         </button>
       </div>
 
-      <label class="flex items-center gap-3 text-xs text-stone-500">
+      <label class="flex items-center gap-3 text-xs text-neutral-500">
         <span class="sr-only">Card played</span>
         <input
           type="range"
@@ -318,7 +318,7 @@ export const Replay: Component<{
             setRunning(false);
             step(event.currentTarget.valueAsNumber);
           }}
-          class="w-full accent-stone-800"
+          class="w-full accent-neutral-800"
         />
       </label>
     </div>
