@@ -6,7 +6,7 @@ import {
   contractToString,
   type Contract,
 } from "../bridge/auction";
-import { cardSuit, Seat, Strain } from "../bridge/cards";
+import { cardSuit, cardFromPbn, Seat, Strain } from "../bridge/cards";
 import { createBoard, handsFromStrings, Vulnerability } from "../bridge/deal";
 import { buildPlayRequest, chooseCard } from "../bridge/bot-play";
 import { getSolver } from "../bridge/dds-solver";
@@ -22,7 +22,7 @@ import {
   trickWinnerIndex,
 } from "../bridge/play";
 import { scoreContract } from "../bridge/scoring";
-import { analyseBoard, parContractText } from "../bridge/analysis";
+import { adviceFor, analyseBoard, parContractText } from "../bridge/analysis";
 import { playOut, runAuction, seededRandom } from "./bridge-helpers";
 
 const hands = handsFromStrings(
@@ -353,4 +353,29 @@ it("writes par contracts in words", () => {
   expect(parContractText("5D*-EW-2")).toBe("5♦X by East-West, down 2");
   expect(parContractText("3C-W+1")).toBe("3♣ by West with 1 overtrick");
   expect(parContractText("7N-NS")).toBe("7NT by North-South");
+});
+
+it("does not call a ruff a discard", () => {
+  const contract: Contract = {
+    level: 1,
+    strain: Strain.Spades,
+    declarer: Seat.North,
+    doubled: "none",
+  };
+  const hands = handsFromStrings(
+    "AT942.KJ..AKT532",
+    "83.872.J97432.Q7",
+    "QJ75.AQT5.AQ8.64",
+    "K6.9643.KT65.J98",
+  );
+  let state = createPlayState(contract, hands);
+  for (const card of ["D2", "D8", "DT"])
+    state = playCard(state, cardFromPbn(card));
+
+  const advise = (card: string, better: string) =>
+    adviceFor(state, cardFromPbn(card), [cardFromPbn(better)], contract);
+  expect(advise("SA", "ST")).toBe("Play the ♠T and keep the ♠A.");
+  expect(advise("CA", "C2")).toBe("Play the ♣2 and keep the ♣A.");
+  expect(advise("CA", "H2")).toBe("This was the wrong discard. Keep the ♣A.");
+  expect(advise("CA", "ST")).toBe("Ruff with the ♠T.");
 });
